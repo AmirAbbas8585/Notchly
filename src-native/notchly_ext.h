@@ -7,7 +7,7 @@
 // ============================================================================
 // Notchly v2.0 Cross-Module Interface
 // ============================================================================
-constexpr wchar_t kNotchlyVersion[] = L"2.0.0";
+constexpr wchar_t kNotchlyVersion[] = L"2.1.0";
 constexpr wchar_t kNotchlyGithubRepo[] = L"AmirAbbas8585/Notchly";
 
 // Island Engine (notchly_island.cpp)
@@ -18,12 +18,6 @@ void NotchlyIsland_ToggleVisibility();
 void NotchlyIsland_ShowExpanded(int tabIndex = -1);
 void NotchlyIsland_NotifyToast(const std::wstring& title, const std::wstring& body, uint32_t accentRgb = 0x4CC9F0);
 HWND NotchlyIsland_GetHwnd();
-
-// Optional macOS Floating Dock (notchly_dock.cpp)
-void NotchlyDock_Start();
-void NotchlyDock_ReloadSettings();
-void NotchlyDock_Stop();
-bool NotchlyDock_IsEnabled();
 
 // Native Direct2D Settings Studio (notchly_settings.cpp)
 void NotchlySettings_Open(int initialTab = 0);

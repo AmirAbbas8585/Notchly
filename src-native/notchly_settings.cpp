@@ -1,7 +1,7 @@
 // ============================================================================
-// Notchly v2.0 - Native Direct2D Frameless/Mica Settings Studio
-// Instant-open, zero-WebView2, live-apply settings dashboard with 6 tabs,
-// 14 animated skin cards, macOS Dock controls, and EN/FA/Fingilish support.
+// Notchly v2.1 - Redesigned Apple-Grade Native Direct2D Settings Studio
+// Ambient glass depth, live mini Island preview, custom sidebar vector icons,
+// Auto-Hide Hover Top Edge, Weather City picker, and 6 bespoke illustrated skins.
 // ============================================================================
 #define _CRT_SECURE_NO_WARNINGS
 #define WIN32_LEAN_AND_MEAN
@@ -47,25 +47,20 @@ struct SkinDef {
     const wchar_t* id;
     const wchar_t* nameEn;
     const wchar_t* nameFa;
+    const wchar_t* subEn;
+    const wchar_t* subFa;
     uint32_t c1;
     uint32_t c2;
 };
 
 constexpr SkinDef kSkins[] = {
-    {L"none",      L"Clean / Glass", L"\u0633\u0627\u062F\u0647 / \u0634\u06CC\u0634\u0647\u200C\u0627\u06CC", 0x262936, 0x101218},
-    {L"nebula",    L"Nebula",        L"\u0633\u062D\u0627\u0628\u06CC",             0xA83DFA, 0x389EFA},
-    {L"venom",     L"Venom",         L"\u0648\u0646\u0648\u0645",                   0x1AD95C, 0x0D6B3D},
-    {L"storm",     L"Storm Cloud",   L"\u0627\u0628\u0631 \u0637\u0648\u0641\u0627\u0646\u06CC", 0x6180C7, 0xB3CCFF},
-    {L"water",     L"Water",         L"\u0622\u0628",                               0x14A8FA, 0x0DE6D1},
-    {L"lava",      L"Lava",          L"\u06AF\u062F\u0627\u0632\u0647",             0xFA4714, 0xFAAD1A},
-    {L"ice",       L"Ice",           L"\u06CC\u062E",                               0x8FE0FF, 0x4799F2},
-    {L"cyber",     L"Cyber",         L"\u0633\u0627\u06CC\u0628\u0631",             0xFA24A3, 0x1AEBFB},
-    {L"ember",     L"Ember",         L"\u0627\u062E\u06AF\u0631",                   0xF57514, 0xD62924},
-    {L"reactor",   L"Reactor",       L"\u0631\u0627\u06A9\u062A\u0648\u0631",       0x14F5D1, 0x297AFA},
-    {L"crimson",   L"Crimson",       L"\u0642\u0631\u0645\u0632 \u0622\u062A\u0634\u06CC\u0646", 0xEB1A3D, 0x8A0D52},
-    {L"nightsky",  L"Night Sky",     L"\u0622\u0633\u0645\u0627\u0646 \u0634\u0628", 0x2E47B8, 0x8552DB},
-    {L"aurora",    L"Aurora",        L"\u0634\u0641\u0642 \u0642\u0637\u0628\u06CC", 0x29F0A3, 0x8A42F5},
-    {L"neonpulse", L"Neon Pulse",    L"\u0646\u0628\u0636 \u0646\u0626\u0648\u0646", 0x6B61FF, 0xFA42C7},
+    {L"none",   L"Apple Glass",        L"\u0634\u06CC\u0634\u0647 \u0627\u067E\u0644",          L"Clean DWM Acrylic",       L"\u0633\u0627\u062F\u0647 \u0648 \u0634\u06CC\u0634\u0647\u200C\u0627\u06CC", 0x202636, 0x0C0E16},
+    {L"prism",  L"Apple Intelligence", L"\u0647\u0648\u0634 \u0627\u067E\u0644 (Prism)",        L"360\x00B0 Liquid Rainbow", L"\u062D\u0627\u0634\u06CC\u0647 \u0646\u0648\u0631\u0627\u0646\u06CC \u0686\u0631\u062E\u0627\u0646", 0xFA57AD, 0x38C7FF},
+    {L"nebula", L"Cosmic Nebula",      L"\u0633\u062D\u0627\u0628\u06CC \u06A9\u06CC\u0647\u0627\u0646\u06CC", L"Twinkling Starfield", L"\u06A9\u0647\u06A9\u0634\u0627\u0646 \u0648 \u0633\u062A\u0627\u0631\u0647\u200C\u0647\u0627", 0xA82EFA, 0x1D5CF2},
+    {L"aurora", L"Northern Lights",    L"\u0634\u0641\u0642 \u0642\u0637\u0628\u06CC",          L"Flowing Aurora Waves",    L"\u0627\u0645\u0648\u0627\u062C \u0634\u0641\u0642 \u0642\u0637\u0628\u06CC", 0x1AF59E, 0x7A42FA},
+    {L"cyber",  L"Cyberpunk Grid",     L"\u0633\u0627\u06CC\u0628\u0631\u067E\u0627\u0646\u06A9", L"Neon Scanlines",        L"\u0634\u0628\u06A9\u0647 \u0644\u06CC\u0632\u0631\u06CC \u0646\u0626\u0648\u0646", 0xFF1A9E, 0x0FF0FF},
+    {L"ember",  L"Molten Ember",       L"\u0627\u062E\u06AF\u0631 \u0622\u062A\u0634\u06CC\u0646", L"Rising Fire Sparks",   L"\u062C\u0631\u0642\u0647\u200C\u0647\u0627\u06CC \u0628\u0627\u0644\u0627\u0631\u0648\u0646\u062F\u0647", 0xFF5C0F, 0xFFBC2E},
+    {L"ocean",  L"Liquid Ocean",       L"\u0627\u0642\u06CC\u0627\u0646\u0648\u0633 \u0632\u0646\u062F\u0647", L"Layered Sine Waves", L"\u0645\u0648\u062C\u200C\u0647\u0627\u06CC \u0622\u0628\u06CC \u0632\u0646\u062F\u0647", 0x0E8CFA, 0x14E8E0},
 };
 
 std::atomic<bool> g_settingsOpen{false};
@@ -84,10 +79,11 @@ ComPtr<ID2D1Factory> g_sD2d;
 ComPtr<IDWriteFactory> g_sDwrite;
 ComPtr<ID2D1HwndRenderTarget> g_sRt;
 ComPtr<IDWriteTextFormat> g_fTitle;
-ComPtr<IDWriteTextFormat> g_fSection;
+ComPtr<IDWriteTextFormat> g_fBrand;
 ComPtr<IDWriteTextFormat> g_fBody;
 ComPtr<IDWriteTextFormat> g_fSmall;
 ComPtr<IDWriteTextFormat> g_fCenter;
+ComPtr<IDWriteTextFormat> g_fCenterSmall;
 
 D2D1_COLOR_F RgbF(uint32_t rgb, float a = 1.0f) {
     return D2D1::ColorF(((rgb >> 16) & 0xFF) / 255.0f,
@@ -96,13 +92,11 @@ D2D1_COLOR_F RgbF(uint32_t rgb, float a = 1.0f) {
 }
 
 bool IsPersianUi() {
-    std::wstring lang = NotchlyStore::GetString(L"Modules.Language", L"en");
-    return lang == L"fa";
+    return NotchlyStore::GetString(L"Modules.Language", L"en") == L"fa";
 }
 
 bool IsFingilishUi() {
-    std::wstring lang = NotchlyStore::GetString(L"Modules.Language", L"en");
-    return lang == L"fingilish";
+    return NotchlyStore::GetString(L"Modules.Language", L"en") == L"fingilish";
 }
 
 const wchar_t* Tr(const wchar_t* en, const wchar_t* fa, const wchar_t* fing = nullptr) {
@@ -123,6 +117,107 @@ void EnsureSettingsResources(HWND hwnd) {
     if (g_sRt) g_sRt->SetDpi(96.0f, 96.0f);
 }
 
+void DrawSidebarIcon(int tabIdx, float cx, float cy, ID2D1SolidColorBrush* br) {
+    if (!g_sRt || !br) return;
+    if (tabIdx == 0) {
+        // Capsule / Island shape icon
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 7.5f, cy - 4.0f, cx + 7.5f, cy + 4.0f), 4.0f, 4.0f), br, 1.5f);
+        g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + 3.5f, cy), 1.5f, 1.5f), br);
+    } else if (tabIdx == 1) {
+        // Sparkle / Skins icon
+        g_sRt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 6.2f, 6.2f), br, 1.4f);
+        g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx - 2.0f, cy - 1.5f), 1.6f, 1.6f), br);
+        g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + 2.3f, cy + 1.2f), 1.4f, 1.4f), br);
+    } else if (tabIdx == 2) {
+        // 2x2 Modules grid icon
+        for (int r = 0; r < 2; ++r)
+            for (int c = 0; c < 2; ++c)
+                g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(
+                    D2D1::RectF(cx - 6.0f + c * 7.0f, cy - 6.0f + r * 7.0f, cx - 1.0f + c * 7.0f, cy - 1.0f + r * 7.0f), 1.5f, 1.5f), br, 1.35f);
+    } else if (tabIdx == 3) {
+        // Globe / Calendar icon
+        g_sRt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 6.5f, 6.5f), br, 1.4f);
+        g_sRt->DrawLine(D2D1::Point2F(cx - 6.2f, cy), D2D1::Point2F(cx + 6.2f, cy), br, 1.1f);
+        g_sRt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 3.0f, 6.5f), br, 1.1f);
+    } else {
+        // Gear / System icon
+        g_sRt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 3.5f, 3.5f), br, 1.6f);
+        for (int k = 0; k < 6; ++k) {
+            float a = k * 1.0472f;
+            g_sRt->DrawLine(D2D1::Point2F(cx + 4.3f * std::cos(a), cy + 4.3f * std::sin(a)),
+                            D2D1::Point2F(cx + 6.4f * std::cos(a), cy + 6.4f * std::sin(a)), br, 1.6f);
+        }
+    }
+}
+
+void DrawSkinPreviewArt(const std::wstring& id, D2D1_RECT_F sr, float cornerR) {
+    const float w = sr.right - sr.left;
+    const float h = sr.bottom - sr.top;
+    if (id == L"prism") {
+        D2D1_GRADIENT_STOP st[4] = {
+            {0.0f, RgbF(0x38C7FF, 0.92f)}, {0.33f, RgbF(0xA855F7, 0.92f)},
+            {0.66f, RgbF(0xFF4F9A, 0.92f)}, {1.0f, RgbF(0xFFB347, 0.92f)}
+        };
+        ComPtr<ID2D1GradientStopCollection> sc;
+        ComPtr<ID2D1LinearGradientBrush> lb;
+        g_sRt->CreateGradientStopCollection(st, 4, &sc);
+        g_sRt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(D2D1::Point2F(sr.left, sr.top), D2D1::Point2F(sr.right, sr.bottom)), sc.Get(), &lb);
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(sr.left + 1.5f, sr.top + 1.5f, sr.right - 1.5f, sr.bottom - 1.5f), cornerR, cornerR), lb.Get(), 2.4f);
+    } else if (id == L"nebula") {
+        ComPtr<ID2D1SolidColorBrush> stBr;
+        g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.72f), &stBr);
+        const float pts[9][2] = {{0.14f,0.22f},{0.28f,0.74f},{0.42f,0.18f},{0.58f,0.80f},{0.74f,0.26f},{0.86f,0.68f},{0.22f,0.48f},{0.80f,0.44f},{0.64f,0.34f}};
+        for (int i = 0; i < 9; ++i) {
+            float r = (i % 3 == 0) ? 1.8f : 1.1f;
+            g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(sr.left + pts[i][0] * w, sr.top + pts[i][1] * h), r, r), stBr.Get());
+        }
+    } else if (id == L"aurora") {
+        ComPtr<ID2D1SolidColorBrush> wb;
+        g_sRt->CreateSolidColorBrush(RgbF(0x2BF5A8, 0.62f), &wb);
+        ComPtr<ID2D1PathGeometry> pg; ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_sD2d->CreatePathGeometry(&pg)) && SUCCEEDED(pg->Open(&sink))) {
+            sink->BeginFigure(D2D1::Point2F(sr.left + 8, sr.top + h * 0.65f), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddBezier(D2D1::BezierSegment(D2D1::Point2F(sr.left + w * 0.35f, sr.top + h * 0.15f),
+                                                D2D1::Point2F(sr.left + w * 0.65f, sr.top + h * 0.90f),
+                                                D2D1::Point2F(sr.right - 8, sr.top + h * 0.30f)));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+            g_sRt->DrawGeometry(pg.Get(), wb.Get(), 3.2f);
+        }
+    } else if (id == L"cyber") {
+        ComPtr<ID2D1SolidColorBrush> gb;
+        g_sRt->CreateSolidColorBrush(RgbF(0x14F5FF, 0.25f), &gb);
+        for (int i = 1; i <= 3; ++i) {
+            float gy = sr.top + h * (i * 0.25f);
+            g_sRt->DrawLine(D2D1::Point2F(sr.left + 6, gy), D2D1::Point2F(sr.right - 6, gy), gb.Get(), 0.9f);
+        }
+        for (int i = 1; i <= 4; ++i) {
+            float gx = sr.left + w * (i * 0.20f);
+            g_sRt->DrawLine(D2D1::Point2F(gx, sr.top + 6), D2D1::Point2F(gx, sr.bottom - 6), gb.Get(), 0.8f);
+        }
+    } else if (id == L"ember") {
+        ComPtr<ID2D1SolidColorBrush> sp;
+        g_sRt->CreateSolidColorBrush(RgbF(0xFFD04A, 0.85f), &sp);
+        const float pts[8][2] = {{0.18f,0.75f},{0.32f,0.42f},{0.48f,0.70f},{0.62f,0.28f},{0.76f,0.62f},{0.84f,0.34f},{0.25f,0.24f},{0.54f,0.48f}};
+        for (int i = 0; i < 8; ++i) {
+            g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(sr.left + pts[i][0] * w, sr.top + pts[i][1] * h), (i%2)?1.5f:2.2f, (i%2)?1.5f:2.2f), sp.Get());
+        }
+    } else if (id == L"ocean") {
+        ComPtr<ID2D1SolidColorBrush> wb;
+        g_sRt->CreateSolidColorBrush(RgbF(0x5AEFFF, 0.55f), &wb);
+        ComPtr<ID2D1PathGeometry> pg; ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_sD2d->CreatePathGeometry(&pg)) && SUCCEEDED(pg->Open(&sink))) {
+            sink->BeginFigure(D2D1::Point2F(sr.left + 8, sr.top + h * 0.68f), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddBezier(D2D1::BezierSegment(D2D1::Point2F(sr.left + w * 0.30f, sr.top + h * 0.45f),
+                                                D2D1::Point2F(sr.left + w * 0.70f, sr.top + h * 0.88f),
+                                                D2D1::Point2F(sr.right - 8, sr.top + h * 0.56f)));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+            g_sRt->DrawGeometry(pg.Get(), wb.Get(), 2.2f);
+        }
+    }
+}
+
 void DrawSettingsUi(HWND hwnd) {
     EnsureSettingsResources(hwnd);
     if (!g_sRt) return;
@@ -136,90 +231,137 @@ void DrawSettingsUi(HWND hwnd) {
     g_hits.clear();
     g_sRt->BeginDraw();
 
-    // Rich deep-obsidian Studio backdrop gradient
+    // 1. Rich obsidian studio backdrop + subtle cosmic ambient top glows
     {
         D2D1_GRADIENT_STOP stops[2] = {
-            {0.0f, D2D1::ColorF(0.055f, 0.062f, 0.095f, 1.0f)},
-            {1.0f, D2D1::ColorF(0.032f, 0.036f, 0.056f, 1.0f)}
+            {0.0f, D2D1::ColorF(0.048f, 0.055f, 0.088f, 1.0f)},
+            {1.0f, D2D1::ColorF(0.025f, 0.029f, 0.048f, 1.0f)}
         };
         ComPtr<ID2D1GradientStopCollection> sc;
         ComPtr<ID2D1LinearGradientBrush> bg;
         g_sRt->CreateGradientStopCollection(stops, 2, &sc);
-        g_sRt->CreateLinearGradientBrush(
-            D2D1::LinearGradientBrushProperties(D2D1::Point2F(0, 0), D2D1::Point2F(W, H)), sc.Get(), &bg);
+        g_sRt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(D2D1::Point2F(0, 0), D2D1::Point2F(W, H)), sc.Get(), &bg);
         g_sRt->FillRectangle(D2D1::RectF(0, 0, W, H), bg.Get());
+
+        // Soft ambient top-left violet glow & top-right cyan glow
+        auto drawGlow = [&](float gx, float gy, float r, uint32_t col, float a) {
+            D2D1_GRADIENT_STOP gs[2] = {{0.0f, RgbF(col, a)}, {1.0f, RgbF(col, 0.0f)}};
+            ComPtr<ID2D1GradientStopCollection> gsc;
+            ComPtr<ID2D1RadialGradientBrush> rb;
+            g_sRt->CreateGradientStopCollection(gs, 2, &gsc);
+            g_sRt->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(D2D1::Point2F(gx, gy), D2D1::Point2F(0, 0), r, r), gsc.Get(), &rb);
+            g_sRt->FillRectangle(D2D1::RectF(0, 0, W, H), rb.Get());
+        };
+        drawGlow(110.0f, 40.0f, 320.0f, 0x7C3AED, 0.14f);
+        drawGlow(W - 120.0f, 50.0f, 340.0f, 0x06B6D4, 0.11f);
     }
 
-    ComPtr<ID2D1SolidColorBrush> bSidebar, bCard, bCardHover, bBorder, bAccent, bAccentSoft, bText, bMuted, bGreen, bTrack;
-    g_sRt->CreateSolidColorBrush(D2D1::ColorF(0.08f, 0.09f, 0.14f, 0.92f), &bSidebar);
-    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.055f), &bCard);
-    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.105f), &bCardHover);
-    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.11f), &bBorder);
+    ComPtr<ID2D1SolidColorBrush> bSidebar, bCard, bCardHover, bBorder, bAccent, bAccentSoft, bText, bMuted, bGreen, bTrack, bPillDark;
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(0.065f, 0.075f, 0.120f, 0.88f), &bSidebar);
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.048f), &bCard);
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.095f), &bCardHover);
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.105f), &bBorder);
     g_sRt->CreateSolidColorBrush(RgbF(0x4CC9F0, 1.0f), &bAccent);
-    g_sRt->CreateSolidColorBrush(RgbF(0x4CC9F0, 0.22f), &bAccentSoft);
-    g_sRt->CreateSolidColorBrush(D2D1::ColorF(0.96f, 0.97f, 1.0f, 0.98f), &bText);
-    g_sRt->CreateSolidColorBrush(D2D1::ColorF(0.66f, 0.70f, 0.78f, 0.90f), &bMuted);
+    g_sRt->CreateSolidColorBrush(RgbF(0x4CC9F0, 0.20f), &bAccentSoft);
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(0.97f, 0.98f, 1.0f, 0.98f), &bText);
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(0.64f, 0.70f, 0.80f, 0.90f), &bMuted);
     g_sRt->CreateSolidColorBrush(RgbF(0x30D158, 1.0f), &bGreen);
-    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.16f), &bTrack);
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.13f), &bTrack);
+    g_sRt->CreateSolidColorBrush(D2D1::ColorF(0.04f, 0.05f, 0.08f, 0.94f), &bPillDark);
 
     auto ptIn = [&](const D2D1_RECT_F& r) {
         return g_mousePt.x >= r.left && g_mousePt.x <= r.right &&
                g_mousePt.y >= r.top && g_mousePt.y <= r.bottom;
     };
 
-    // === Left Sidebar ===
-    const float sideW = 212.0f;
+    // === Left Sidebar (222px) ===
+    const float sideW = 222.0f;
     g_sRt->FillRectangle(D2D1::RectF(0, 0, sideW, H), bSidebar.Get());
     g_sRt->DrawLine(D2D1::Point2F(sideW, 0), D2D1::Point2F(sideW, H), bBorder.Get(), 1.0f);
 
-    // Brand header
+    // Brand Emblem + Title
     {
-        std::wstring brand = L"Notchly Studio";
-        std::wstring ver = L"v2.0.0  •  Native Direct2D";
-        g_sRt->DrawTextW(brand.c_str(), (UINT32)brand.size(), g_fTitle.Get(),
-                         D2D1::RectF(20, 20, sideW - 16, 48), bText.Get());
+        D2D1_ROUNDED_RECT logoBox = D2D1::RoundedRect(D2D1::RectF(18, 20, 52, 54), 10, 10);
+        D2D1_GRADIENT_STOP ls[2] = {{0.0f, RgbF(0x4CC9F0, 0.95f)}, {1.0f, RgbF(0x8B5CF6, 0.95f)}};
+        ComPtr<ID2D1GradientStopCollection> lsc;
+        ComPtr<ID2D1LinearGradientBrush> lgb;
+        g_sRt->CreateGradientStopCollection(ls, 2, &lsc);
+        g_sRt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(D2D1::Point2F(18, 20), D2D1::Point2F(52, 54)), lsc.Get(), &lgb);
+        g_sRt->FillRoundedRectangle(logoBox, lgb.Get());
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(25, 33, 45, 41), 4, 4), bPillDark.Get());
+
+        std::wstring brand = L"Notchly";
+        std::wstring ver = L"Studio v2.1  •  Direct2D";
+        g_sRt->DrawTextW(brand.c_str(), (UINT32)brand.size(), g_fBrand.Get(),
+                         D2D1::RectF(62, 18, sideW - 12, 42), bText.Get());
         g_sRt->DrawTextW(ver.c_str(), (UINT32)ver.size(), g_fSmall.Get(),
-                         D2D1::RectF(20, 48, sideW - 16, 68), bMuted.Get());
+                         D2D1::RectF(62, 41, sideW - 12, 58), bMuted.Get());
     }
 
-    const wchar_t* tabLabels[6] = {
-        Tr(L"Shape & Motion",     L"\u0634\u06A9\u0644 \u0648 \u062D\u0631\u06A9\u062A",         L"Shape & Motion"),
-        Tr(L"Themes & Skins",     L"\u062A\u0645 \u0648 \u0627\u0633\u06A9\u06CC\u0646\u200C\u0647\u0627", L"Themes & Skins"),
-        Tr(L"Island Modules",     L"\u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627\u06CC \u0627\u06CC\u0644\u0646\u062F", L"Modules"),
-        Tr(L"macOS Bottom Dock",  L"\u062F\u0627\u06A9 \u0645\u06A9 (\u067E\u0627\u06CC\u06CC\u0646)", L"macOS Dock"),
+    const wchar_t* tabLabels[5] = {
+        Tr(L"Shape & Auto-Hide",  L"\u0634\u06A9\u0644 \u0648 \u0627\u062A\u0648\u0647\u0627\u06CC\u062F",         L"Shape & Auto-Hide"),
+        Tr(L"Themes & Skins",     L"\u062A\u0645 \u0648 \u0627\u0633\u06A9\u06CC\u0646\u200C\u0647\u0627",         L"Themes & Skins"),
+        Tr(L"Modules & Weather",  L"\u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627 \u0648 \u0622\u0628\u200C\u0648\u0647\u0648\u0627", L"Modules & Weather"),
         Tr(L"Language & Shamsi",  L"\u0632\u0628\u0627\u0646 \u0648 \u062A\u0642\u0648\u06CC\u0645 \u0634\u0645\u0633\u06CC", L"Zaban & Shamsi"),
-        Tr(L"System & Updates",   L"\u0633\u06CC\u0633\u062A\u0645 \u0648 \u0622\u067E\u062F\u06CC\u062A", L"System & Update"),
+        Tr(L"System & Updates",   L"\u0633\u06CC\u0633\u062A\u0645 \u0648 \u0622\u067E\u062F\u06CC\u062A",         L"System & Update"),
     };
 
-    for (int i = 0; i < 6; ++i) {
-        D2D1_RECT_F tr = D2D1::RectF(14, 86.0f + i * 44.0f, sideW - 14, 122.0f + i * 44.0f);
+    for (int i = 0; i < 5; ++i) {
+        D2D1_RECT_F tr = D2D1::RectF(14, 78.0f + i * 46.0f, sideW - 14, 116.0f + i * 46.0f);
         bool active = (g_activeTab == i);
         bool hov = ptIn(tr);
         if (active) {
-            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(tr, 10, 10), bAccentSoft.Get());
-            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(tr, 10, 10), bAccent.Get(), 1.0f);
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(tr, 11, 11), bAccentSoft.Get());
+            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(tr, 11, 11), bAccent.Get(), 1.0f);
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tr.left + 4, tr.top + 9, tr.left + 7.5f, tr.bottom - 9), 2, 2), bAccent.Get());
         } else if (hov) {
-            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(tr, 10, 10), bCard.Get());
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(tr, 11, 11), bCard.Get());
         }
+        DrawSidebarIcon(i, tr.left + 23.0f, (tr.top + tr.bottom) * 0.5f, active ? bAccent.Get() : bMuted.Get());
         g_sRt->DrawTextW(tabLabels[i], (UINT32)wcslen(tabLabels[i]), g_fBody.Get(),
-                         D2D1::RectF(tr.left + 14, tr.top + 8, tr.right - 10, tr.bottom - 6),
+                         D2D1::RectF(tr.left + 40, tr.top + 9, tr.right - 8, tr.bottom - 6),
                          active ? bText.Get() : bMuted.Get());
         g_hits.push_back({tr, 1, L"", L"", i, 0, 0});
     }
 
-    // Live-apply indicator badge at bottom of sidebar
+    // Mini Live Capsule Preview Card in Sidebar Bottom!
     {
-        D2D1_RECT_F badge = D2D1::RectF(14, H - 52, sideW - 14, H - 16);
+        D2D1_RECT_F prevCard = D2D1::RectF(14, H - 134, sideW - 14, H - 58);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(prevCard, 12, 12), bCard.Get());
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(prevCard, 12, 12), bBorder.Get(), 0.9f);
+        const wchar_t* pvLbl = Tr(L"LIVE PREVIEW", L"\u067E\u06CC\u0634\u200C\u0646\u0645\u0627\u06CC\u0634 \u0632\u0646\u062F\u0647");
+        g_sRt->DrawTextW(pvLbl, (UINT32)wcslen(pvLbl), g_fCenterSmall.Get(),
+                         D2D1::RectF(prevCard.left, prevCard.top + 6, prevCard.right, prevCard.top + 22), bMuted.Get());
+
+        std::wstring shape = NotchlyStore::GetString(L"Appearance.ShapeStyle", L"default");
+        std::wstring skin = NotchlyStore::GetString(L"Notchly.Skin", L"none");
+        float capR = (shape == L"windows11") ? 7.0f : ((shape == L"notch") ? 12.0f : 16.0f);
+        D2D1_RECT_F cap = D2D1::RectF(prevCard.left + 22, prevCard.top + 28, prevCard.right - 22, prevCard.bottom - 14);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(cap, capR, capR), bPillDark.Get());
+        if (skin != L"none") {
+            DrawSkinPreviewArt(skin, cap, capR);
+        } else {
+            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(cap, capR, capR), bBorder.Get(), 1.2f);
+        }
+        // Mini dot + bar inside preview capsule
+        g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cap.left + 16, (cap.top + cap.bottom) * 0.5f), 6.0f, 6.0f), bAccent.Get());
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cap.left + 28, (cap.top + cap.bottom) * 0.5f - 2.5f, cap.right - 22, (cap.top + cap.bottom) * 0.5f + 2.5f), 2.5f, 2.5f), bTrack.Get());
+        g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cap.right - 12, (cap.top + cap.bottom) * 0.5f), 3.0f, 3.0f), bGreen.Get());
+    }
+
+    // Live-apply indicator badge
+    {
+        D2D1_RECT_F badge = D2D1::RectF(14, H - 48, sideW - 14, H - 14);
         g_sRt->FillRoundedRectangle(D2D1::RoundedRect(badge, 10, 10), bCard.Get());
-        g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(badge.left + 16, (badge.top + badge.bottom) * 0.5f), 4.5f, 4.5f), bGreen.Get());
+        g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(badge.left + 16, (badge.top + badge.bottom) * 0.5f), 4.0f, 4.0f), bGreen.Get());
         const wchar_t* liveTxt = Tr(L"Changes apply live", L"\u062A\u063A\u06CC\u06CC\u0631\u0627\u062A \u0622\u0646\u06CC \u0627\u0639\u0645\u0627\u0644 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F", L"Live apply faale");
         g_sRt->DrawTextW(liveTxt, (UINT32)wcslen(liveTxt), g_fSmall.Get(),
-                         D2D1::RectF(badge.left + 28, badge.top + 9, badge.right - 8, badge.bottom - 6), bMuted.Get());
+                         D2D1::RectF(badge.left + 28, badge.top + 8, badge.right - 8, badge.bottom - 6), bMuted.Get());
     }
 
     // === Right Scrollable Content Pane ===
-    const float cLeft = sideW + 26.0f;
-    const float cRight = W - 26.0f;
+    const float cLeft = sideW + 28.0f;
+    const float cRight = W - 28.0f;
     const float cW = cRight - cLeft;
 
     g_sRt->PushAxisAlignedClip(D2D1::RectF(sideW + 1, 0, W, H), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -228,26 +370,26 @@ void DrawSettingsUi(HWND hwnd) {
 
     auto drawHeader = [&](const wchar_t* title, const wchar_t* sub) {
         g_sRt->DrawTextW(title, (UINT32)wcslen(title), g_fTitle.Get(),
-                         D2D1::RectF(cLeft, y, cRight, y + 30), bText.Get());
-        y += 30.0f;
+                         D2D1::RectF(cLeft, y, cRight, y + 32), bText.Get());
+        y += 31.0f;
         g_sRt->DrawTextW(sub, (UINT32)wcslen(sub), g_fSmall.Get(),
                          D2D1::RectF(cLeft, y, cRight, y + 20), bMuted.Get());
-        y += 30.0f;
+        y += 28.0f;
     };
 
     auto drawToggle = [&](const wchar_t* label, const wchar_t* desc, const wchar_t* key, bool isStartup = false) {
-        const float h = 56.0f;
+        const float h = 58.0f;
         D2D1_RECT_F card = D2D1::RectF(cLeft, y, cRight, y + h);
         bool hov = ptIn(card);
-        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(card, 12, 12), hov ? bCardHover.Get() : bCard.Get());
-        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(card, 12, 12), bBorder.Get(), 0.9f);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(card, 13, 13), hov ? bCardHover.Get() : bCard.Get());
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(card, 13, 13), bBorder.Get(), 0.9f);
         g_sRt->DrawTextW(label, (UINT32)wcslen(label), g_fBody.Get(),
-                         D2D1::RectF(cLeft + 16, y + 9, cRight - 84, y + 30), bText.Get());
+                         D2D1::RectF(cLeft + 16, y + 10, cRight - 84, y + 31), bText.Get());
         g_sRt->DrawTextW(desc, (UINT32)wcslen(desc), g_fSmall.Get(),
-                         D2D1::RectF(cLeft + 16, y + 30, cRight - 84, y + 50), bMuted.Get());
+                         D2D1::RectF(cLeft + 16, y + 31, cRight - 84, y + 51), bMuted.Get());
 
         bool on = isStartup ? NotchlyApp_GetLaunchAtStartup() : (NotchlyStore::GetInt(key, 0) != 0);
-        D2D1_RECT_F sw = D2D1::RectF(cRight - 60, y + 16, cRight - 16, y + 40);
+        D2D1_RECT_F sw = D2D1::RectF(cRight - 60, y + 17, cRight - 16, y + 41);
         g_sRt->FillRoundedRectangle(D2D1::RoundedRect(sw, 12, 12), on ? bGreen.Get() : bTrack.Get());
         float knobX = on ? (sw.right - 12.0f) : (sw.left + 12.0f);
         g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(knobX, (sw.top + sw.bottom) * 0.5f), 9.0f, 9.0f), bText.Get());
@@ -257,26 +399,32 @@ void DrawSettingsUi(HWND hwnd) {
     };
 
     auto drawChoices = [&](const wchar_t* label, const wchar_t* key,
-                           const std::vector<std::pair<std::wstring, std::wstring>>& opts) {
-        const float h = 76.0f;
+                           const std::vector<std::pair<std::wstring, std::wstring>>& opts,
+                           int perRow = 0) {
+        int n = (int)opts.size();
+        int cols = (perRow > 0 && perRow < n) ? perRow : n;
+        int rows = (n + cols - 1) / cols;
+        const float btnH = 31.0f;
+        const float gap = 8.0f;
+        const float h = 42.0f + rows * btnH + (rows - 1) * gap + 8.0f;
         D2D1_RECT_F card = D2D1::RectF(cLeft, y, cRight, y + h);
-        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(card, 12, 12), bCard.Get());
-        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(card, 12, 12), bBorder.Get(), 0.9f);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(card, 13, 13), bCard.Get());
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(card, 13, 13), bBorder.Get(), 0.9f);
         g_sRt->DrawTextW(label, (UINT32)wcslen(label), g_fBody.Get(),
-                         D2D1::RectF(cLeft + 16, y + 10, cRight - 16, y + 30), bText.Get());
+                         D2D1::RectF(cLeft + 16, y + 10, cRight - 16, y + 32), bText.Get());
 
         std::wstring cur = NotchlyStore::GetString(key, opts[0].first.c_str());
-        int n = (int)opts.size();
-        float gap = 8.0f;
-        float btnW = (cW - 32.0f - gap * (n - 1)) / (float)n;
+        float btnW = (cW - 32.0f - gap * (cols - 1)) / (float)cols;
         for (int i = 0; i < n; ++i) {
-            D2D1_RECT_F br = D2D1::RectF(cLeft + 16.0f + i * (btnW + gap), y + 36.0f,
-                                         cLeft + 16.0f + i * (btnW + gap) + btnW, y + 66.0f);
+            int r = i / cols, c = i % cols;
+            float bx = cLeft + 16.0f + c * (btnW + gap);
+            float by = y + 38.0f + r * (btnH + gap);
+            D2D1_RECT_F br = D2D1::RectF(bx, by, bx + btnW, by + btnH);
             bool sel = (_wcsicmp(cur.c_str(), opts[i].first.c_str()) == 0);
             bool hov = ptIn(br);
             g_sRt->FillRoundedRectangle(D2D1::RoundedRect(br, 8, 8),
                                         sel ? bAccentSoft.Get() : (hov ? bCardHover.Get() : bTrack.Get()));
-            if (sel) g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(br, 8, 8), bAccent.Get(), 1.1f);
+            if (sel) g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(br, 8, 8), bAccent.Get(), 1.15f);
             g_sRt->DrawTextW(opts[i].second.c_str(), (UINT32)opts[i].second.size(), g_fCenter.Get(),
                              br, sel ? bText.Get() : bMuted.Get());
             g_hits.push_back({br, 3, key, opts[i].first, 0, 0, 0});
@@ -285,22 +433,22 @@ void DrawSettingsUi(HWND hwnd) {
     };
 
     auto drawSlider = [&](const wchar_t* label, const wchar_t* key, int minV, int maxV, const wchar_t* suffix) {
-        const float h = 66.0f;
+        const float h = 68.0f;
         D2D1_RECT_F card = D2D1::RectF(cLeft, y, cRight, y + h);
-        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(card, 12, 12), bCard.Get());
-        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(card, 12, 12), bBorder.Get(), 0.9f);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(card, 13, 13), bCard.Get());
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(card, 13, 13), bBorder.Get(), 0.9f);
         int val = std::clamp(NotchlyStore::GetInt(key, minV), minV, maxV);
         std::wstring valStr = std::to_wstring(val) + suffix;
         g_sRt->DrawTextW(label, (UINT32)wcslen(label), g_fBody.Get(),
                          D2D1::RectF(cLeft + 16, y + 10, cRight - 90, y + 30), bText.Get());
         g_sRt->DrawTextW(valStr.c_str(), (UINT32)valStr.size(), g_fBody.Get(),
-                         D2D1::RectF(cRight - 84, y + 10, cRight - 16, y + 30), bAccent.Get());
+                         D2D1::RectF(cRight - 76, y + 10, cRight - 16, y + 30), bAccent.Get());
 
-        D2D1_RECT_F track = D2D1::RectF(cLeft + 16, y + 40, cRight - 16, y + 48);
-        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(track, 4, 4), bTrack.Get());
+        D2D1_RECT_F track = D2D1::RectF(cLeft + 16, y + 42, cRight - 16, y + 49);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(track, 3.5f, 3.5f), bTrack.Get());
         float frac = (float)(val - minV) / (float)std::max(1, maxV - minV);
         float fillX = track.left + (track.right - track.left) * frac;
-        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(track.left, track.top, fillX, track.bottom), 4, 4), bAccent.Get());
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(track.left, track.top, fillX, track.bottom), 3.5f, 3.5f), bAccent.Get());
         g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(fillX, (track.top + track.bottom) * 0.5f), 8.0f, 8.0f), bText.Get());
 
         D2D1_RECT_F hitRc = D2D1::RectF(track.left - 6, track.top - 10, track.right + 6, track.bottom + 10);
@@ -312,19 +460,30 @@ void DrawSettingsUi(HWND hwnd) {
         const float h = 44.0f;
         D2D1_RECT_F btn = D2D1::RectF(cLeft, y, cRight, y + h);
         bool hov = ptIn(btn);
-        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(btn, 10, 10),
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(btn, 11, 11),
                                     accentStyle ? (hov ? bAccent.Get() : bAccentSoft.Get()) : (hov ? bCardHover.Get() : bCard.Get()));
-        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(btn, 10, 10), accentStyle ? bAccent.Get() : bBorder.Get(), 1.0f);
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(btn, 11, 11), accentStyle ? bAccent.Get() : bBorder.Get(), 1.0f);
         g_sRt->DrawTextW(label, (UINT32)wcslen(label), g_fCenter.Get(), btn, bText.Get());
         g_hits.push_back({btn, 6, actionId, L"", 0, 0, 0});
         y += h + 10.0f;
     };
 
-    // === Render Active Tab Content ===
+    // === TAB 0: Shape & Auto-Hide ===
     if (g_activeTab == 0) {
-        drawHeader(Tr(L"Shape & Motion", L"\u0634\u06A9\u0644 \u0648 \u062D\u0631\u06A9\u062A"),
-                   Tr(L"Switch between Apple iPhone Pill, MacBook Notch cutout, and Windows 11 Flyout.",
-                      L"\u062A\u063A\u06CC\u06CC\u0631 \u062D\u0627\u0644\u062A \u0628\u06CC\u0646 \u06A9\u067E\u0633\u0648\u0644 \u0622\u06CC\u0641\u0648\u0646\u060C \u0646\u0627\u0686 \u0645\u06A9\u200C\u0628\u0648\u06A9 \u0648 \u0648\u06CC\u0646\u062F\u0648\u0632 \u06F1\u06F1."));
+        drawHeader(Tr(L"Shape, Motion & Auto-Hide", L"\u0634\u06A9\u0644\u060C \u062D\u0631\u06A9\u062A \u0648 \u0627\u062A\u0648\u0647\u0627\u06CC\u062F"),
+                   Tr(L"Configure Island silhouette, real DWM Acrylic glass, and top-edge Auto-Hide peek.",
+                      L"\u062A\u0646\u0638\u06CC\u0645 \u0641\u0631\u0645 \u0627\u06CC\u0644\u0646\u062F\u060C \u0634\u06CC\u0634\u0647 Acrylic \u0648 \u0645\u062E\u0641\u06CC\u200C\u0634\u062F\u0646 \u062E\u0648\u062F\u06A9\u0627\u0631 \u0628\u0627 \u0647\u0627\u0648\u0631 \u0644\u0628\u0647 \u0628\u0627\u0644\u0627."));
+        drawChoices(Tr(L"Auto-Hide Mode (Move Mouse to Top Edge to Reveal)", L"\u062D\u0627\u0644\u062A \u0627\u062A\u0648\u0647\u0627\u06CC\u062F (\u0645\u0648\u0633 \u0631\u0627 \u0628\u0628\u0631\u06CC\u062F \u0628\u0627\u0644\u0627 \u0645\u06CC\u200C\u0622\u06CC\u062F \u067E\u0627\u06CC\u06CC\u0646)"),
+                    L"Behavior.AutoHideIdleSeconds", {
+            {L"0",  Tr(L"Always On", L"\u0647\u0645\u06CC\u0634\u0647 \u0631\u0648\u0634\u0646")},
+            {L"-1", Tr(L"Hover Top Edge", L"\u0647\u0627\u0648\u0631 \u0644\u0628\u0647 \u0628\u0627\u0644\u0627")},
+            {L"3",  L"3s Idle"},
+            {L"5",  L"5s Idle"},
+            {L"10", L"10s Idle"}
+        });
+        drawToggle(Tr(L"Reveal When Cursor Hits Top Edge", L"\u0646\u0645\u0627\u06CC\u0634 \u0628\u0627 \u0628\u0631\u062F\u0646 \u0645\u0648\u0633 \u0628\u0647 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647"),
+                   Tr(L"Slide the hidden island smoothly down whenever your cursor reaches the top center edge", L"\u0647\u0631 \u0648\u0642\u062A \u0645\u0648\u0633 \u0628\u0647 \u0644\u0628\u0647 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647 \u0628\u0631\u0648\u062F \u0627\u06CC\u0644\u0646\u062F \u0646\u0631\u0645 \u067E\u0627\u06CC\u06CC\u0646 \u0645\u06CC\u200C\u0622\u06CC\u062F"),
+                   L"Behavior.UnhideOnHover");
         drawChoices(Tr(L"Island Shape Style", L"\u0641\u0631\u0645 \u0627\u06CC\u0644\u0646\u062F"), L"Appearance.ShapeStyle", {
             {L"default",   L"iPhone Pill"},
             {L"notch",     L"MacBook Notch"},
@@ -335,13 +494,7 @@ void DrawSettingsUi(HWND hwnd) {
             {L"blur",    L"DWM Blur"},
             {L"none",    L"Solid Obsidian"}
         });
-        drawChoices(Tr(L"Screen Position", L"\u0645\u0648\u0642\u0639\u06CC\u062A \u0631\u0648\u06CC \u0635\u0641\u062D\u0647"), L"Appearance.Position", {
-            {L"top-center",    L"Top Center"},
-            {L"top-left",      L"Top Left"},
-            {L"top-right",     L"Top Right"},
-            {L"bottom-center", L"Bottom"}
-        });
-        drawChoices(Tr(L"Spring Physics Style", L"\u0641\u06CC\u0632\u06CC\u06A9 \u0641\u0646\u0631\u06CC \u0627\u0646\u06CC\u0645\u06CC\u0634\u0646"), L"Animations.AnimationStyle", {
+        drawChoices(Tr(L"Spring Physics", L"\u0641\u06CC\u0632\u06CC\u06A9 \u0641\u0646\u0631\u06CC"), L"Animations.AnimationStyle", {
             {L"default", L"Apple Spring"},
             {L"bouncy",  L"Bouncy"},
             {L"snappy",  L"Snappy"},
@@ -351,31 +504,27 @@ void DrawSettingsUi(HWND hwnd) {
         drawToggle(Tr(L"Expand on Hover", L"\u0628\u0627\u0632 \u0634\u062F\u0646 \u0628\u0627 \u062D\u0631\u06A9\u062A \u0645\u0648\u0633"),
                    Tr(L"Automatically expand dashboard when hovering the pill", L"\u0628\u0627 \u0628\u0631\u062F\u0646 \u0645\u0648\u0633 \u0631\u0648\u06CC \u0627\u06CC\u0644\u0646\u062F \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u0628\u0627\u0632 \u0634\u0648\u062F"),
                    L"Behavior.ExpandOnHover");
-        drawToggle(Tr(L"Auto-Hide in Fullscreen", L"\u0645\u062E\u0641\u06CC \u062F\u0631 \u062D\u0627\u0644\u062A \u062A\u0645\u0627\u0645\u200C\u0635\u0641\u062D\u0647"),
-                   Tr(L"Hide the island automatically while gaming or watching videos", L"\u062F\u0631 \u0628\u0627\u0632\u06CC\u200C\u0647\u0627 \u0648 \u0648\u06CC\u062F\u06CC\u0648\u0647\u0627\u06CC \u062A\u0645\u0627\u0645\u200C\u0635\u0641\u062D\u0647 \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u0645\u062E\u0641\u06CC \u0634\u0648\u062F"),
+        drawToggle(Tr(L"Auto-Hide While Watching Videos & Anime", L"\u0645\u062E\u0641\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u0647\u0646\u06AF\u0627\u0645 \u062F\u06CC\u062F\u0646 \u0648\u06CC\u062F\u06CC\u0648 \u0648 \u0627\u0646\u06CC\u0645\u0647"),
+                   Tr(L"Hide the island automatically on YouTube, anime sites, VLC, PotPlayer, MPV, etc. (hover top to peek)", L"\u062F\u0631 \u06CC\u0648\u062A\u06CC\u0648\u0628\u060C \u0633\u0627\u06CC\u062A\u200C\u0647\u0627\u06CC \u0627\u0646\u06CC\u0645\u0647 \u0648 \u067E\u0644\u06CC\u0631\u0647\u0627 (VLC/PotPlayer/MPV) \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u062E\u0648\u062F\u06A9\u0627\u0631 \u0645\u062E\u0641\u06CC \u0645\u06CC\u200C\u0634\u0648\u062F"),
+                   L"Notchly.AutoHideOnVideo");
+        drawToggle(Tr(L"Auto-Hide in Fullscreen Games & Video", L"\u0645\u062E\u0641\u06CC \u062F\u0631 \u0628\u0627\u0632\u06CC \u0648 \u0648\u06CC\u062F\u06CC\u0648\u06CC \u062A\u0645\u0627\u0645\u200C\u0635\u0641\u062D\u0647"),
+                   Tr(L"Automatically hide the island while gaming or watching fullscreen video", L"\u062F\u0631 \u062D\u0627\u0644\u062A \u062A\u0645\u0627\u0645\u200C\u0635\u0641\u062D\u0647 \u0645\u062E\u0641\u06CC \u0645\u06CC\u200C\u0634\u0648\u062F"),
                    L"Behavior.AutoHideFullscreen");
         drawToggle(Tr(L"Ultra-Thin Strip Mode", L"\u062D\u0627\u0644\u062A \u0646\u0648\u0627\u0631 \u0628\u0627\u0631\u06CC\u06A9"),
-                   Tr(L"Rest as a minimal top edge strip until hovered", L"\u062F\u0631 \u062D\u0627\u0644\u062A \u0639\u0627\u062F\u06CC \u0641\u0642\u0637 \u06CC\u06A9 \u0646\u0648\u0627\u0631 \u0628\u0627\u0631\u06CC\u06A9 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647 \u0628\u0627\u0634\u062F"),
+                   Tr(L"Rest as a minimal edge bar until hovered", L"\u062F\u0631 \u062D\u0627\u0644\u062A \u0639\u0627\u062F\u06CC \u06CC\u06A9 \u0646\u0648\u0627\u0631 \u0628\u0627\u0631\u06CC\u06A9 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647 \u0628\u0627\u0634\u062F"),
                    L"Appearance.StripMode");
-    } else if (g_activeTab == 1) {
-        drawHeader(Tr(L"Themes & Animated Skins", L"\u062A\u0645\u200C\u0647\u0627 \u0648 \u0627\u0633\u06A9\u06CC\u0646\u200C\u0647\u0627\u06CC \u0645\u062A\u062D\u0631\u06A9"),
-                   Tr(L"14 hardware-accelerated Direct2D Notchly skins plus 8 base color palettes.",
-                      L"\u06F1\u06F4 \u0627\u0633\u06A9\u06CC\u0646 \u0645\u062A\u062D\u0631\u06A9 Direct2D \u0627\u062E\u062A\u0635\u0627\u0635\u06CC Notchly \u0628\u0647\u200C\u0647\u0645\u0631\u0627\u0647 \u067E\u0627\u0644\u062A\u200C\u0647\u0627\u06CC \u0631\u0646\u06AF\u06CC."));
+    }
+    // === TAB 1: Themes & 6 Bespoke Illustrated Skins ===
+    else if (g_activeTab == 1) {
+        drawHeader(Tr(L"Signature Animated Skins", L"\u0627\u0633\u06A9\u06CC\u0646\u200C\u0647\u0627\u06CC \u0645\u062A\u062D\u0631\u06A9 \u0648\u06CC\u0698\u0647"),
+                   Tr(L"6 distinct procedural Direct2D visual shaders — starfields, aurora curtains, rotating Prism & sparks.",
+                      L"\u06F6 \u0627\u0633\u06A9\u06CC\u0646 \u06A9\u0627\u0645\u0644\u0627\u064B \u0645\u062A\u0641\u0627\u0648\u062A \u0628\u0627 \u0627\u0641\u06A9\u062A\u200C\u0647\u0627\u06CC \u0632\u0646\u062F\u0647 Direct2D (\u0633\u062A\u0627\u0631\u0647\u060C \u0634\u0641\u0642 \u0642\u0637\u0628\u06CC\u060C \u0647\u0648\u0634 \u0627\u067E\u0644 \u0648 \u062C\u0631\u0642\u0647)."));
 
-        drawChoices(Tr(L"Base Color Palette", L"\u067E\u0627\u0644\u062A \u0631\u0646\u06AF \u067E\u0627\u06CC\u0647"), L"Themes.ThemePreset", {
-            {L"obsidian", L"Obsidian"},
-            {L"graphite", L"Graphite"},
-            {L"midnight", L"Midnight"},
-            {L"aurora",   L"Aurora"},
-            {L"snow",     L"Snow"}
-        });
-
-        // Skin card grid (3 columns)
         std::wstring curSkin = NotchlyStore::GetString(L"Notchly.Skin", L"none");
-        const int cols = 3;
-        const float gap = 10.0f;
+        const int cols = 2;
+        const float gap = 12.0f;
         const float cardW = (cW - gap * (cols - 1)) / cols;
-        const float cardH = 62.0f;
+        const float cardH = 82.0f;
         for (int i = 0; i < (int)ARRAYSIZE(kSkins); ++i) {
             int r = i / cols, c = i % cols;
             float sx = cLeft + c * (cardW + gap);
@@ -384,44 +533,69 @@ void DrawSettingsUi(HWND hwnd) {
             bool sel = (curSkin == kSkins[i].id);
 
             D2D1_GRADIENT_STOP st[2] = {
-                {0.0f, RgbF(kSkins[i].c1, sel ? 0.55f : 0.30f)},
-                {1.0f, RgbF(kSkins[i].c2, sel ? 0.45f : 0.22f)}
+                {0.0f, RgbF(kSkins[i].c1, sel ? 0.42f : 0.24f)},
+                {1.0f, RgbF(kSkins[i].c2, sel ? 0.36f : 0.18f)}
             };
             ComPtr<ID2D1GradientStopCollection> sc;
             ComPtr<ID2D1LinearGradientBrush> gb;
             g_sRt->CreateGradientStopCollection(st, 2, &sc);
-            g_sRt->CreateLinearGradientBrush(
-                D2D1::LinearGradientBrushProperties(D2D1::Point2F(sx, sy), D2D1::Point2F(sx + cardW, sy + cardH)),
-                sc.Get(), &gb);
-            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(sr, 12, 12), gb.Get());
-            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(sr, 12, 12),
-                                        sel ? bAccent.Get() : bBorder.Get(), sel ? 1.8f : 0.9f);
+            g_sRt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(D2D1::Point2F(sx, sy), D2D1::Point2F(sx + cardW, sy + cardH)), sc.Get(), &gb);
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(sr, 14, 14), gb.Get());
+            DrawSkinPreviewArt(kSkins[i].id, sr, 14.0f);
+            if (sel) {
+                g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(sr, 14, 14), bAccent.Get(), 2.0f);
+            } else if (std::wstring(kSkins[i].id) != L"prism") {
+                g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(sr, 14, 14), bBorder.Get(), 0.9f);
+            }
 
             const wchar_t* sName = IsPersianUi() ? kSkins[i].nameFa : kSkins[i].nameEn;
-            g_sRt->DrawTextW(sName, (UINT32)wcslen(sName), g_fCenter.Get(), sr, bText.Get());
+            const wchar_t* sSub = IsPersianUi() ? kSkins[i].subFa : kSkins[i].subEn;
+            g_sRt->DrawTextW(sName, (UINT32)wcslen(sName), g_fCenter.Get(),
+                             D2D1::RectF(sx + 8, sy + 20, sx + cardW - 8, sy + 44), bText.Get());
+            g_sRt->DrawTextW(sSub, (UINT32)wcslen(sSub), g_fCenterSmall.Get(),
+                             D2D1::RectF(sx + 8, sy + 44, sx + cardW - 8, sy + 64), bMuted.Get());
             g_hits.push_back({sr, 4, L"Notchly.Skin", kSkins[i].id, 0, 0, 0});
         }
         int rows = ((int)ARRAYSIZE(kSkins) + cols - 1) / cols;
-        y += rows * (cardH + gap) + 8.0f;
+        y += rows * (cardH + gap) + 10.0f;
 
+        drawChoices(Tr(L"Base Color Palette (used when Skin = Apple Glass)", L"\u067E\u0627\u0644\u062A \u0631\u0646\u06AF \u067E\u0627\u06CC\u0647"), L"Themes.ThemePreset", {
+            {L"obsidian", L"Obsidian"},
+            {L"graphite", L"Graphite"},
+            {L"midnight", L"Midnight"},
+            {L"aurora",   L"Aurora"},
+            {L"snow",     L"Snow"}
+        });
         drawToggle(Tr(L"Material Depth Shading", L"\u0633\u0627\u06CC\u0647\u200C\u0631\u0648\u0634\u0646 \u0639\u0645\u0642\u06CC"),
                    Tr(L"Subtle Apple specular sheen and album-art accent bloom", L"\u0646\u0648\u0631\u067E\u0631\u062F\u0627\u0632\u06CC \u0634\u06CC\u0634\u0647\u200C\u0627\u06CC \u0648 \u062A\u0627\u0628\u0634 \u0631\u0646\u06AF \u06A9\u0627\u0648\u0631 \u0622\u0647\u0646\u06AF"),
                    L"Themes.MaterialDepth");
         drawToggle(Tr(L"Soft Drop Shadow", L"\u0633\u0627\u06CC\u0647 \u0646\u0631\u0645 \u0627\u0637\u0631\u0627\u0641 \u0627\u06CC\u0644\u0646\u062F"),
-                   Tr(L"Floating ambient depth shadow beneath the pill", L"\u0633\u0627\u06CC\u0647 \u0634\u0646\u0627\u0648\u0631 \u0632\u06CC\u0631 \u06A9\u067E\u0633\u0648\u0644"),
+                   Tr(L"Floating ambient shadow beneath the pill", L"\u0633\u0627\u06CC\u0647 \u0634\u0646\u0627\u0648\u0631 \u0632\u06CC\u0631 \u06A9\u067E\u0633\u0648\u0644"),
                    L"Themes.DropShadow");
-    } else if (g_activeTab == 2) {
-        drawHeader(Tr(L"Island Modules", L"\u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627 \u0648 \u0627\u0645\u06A9\u0627\u0646\u0627\u062A"),
-                   Tr(L"Enable or disable dashboards, smart media controls, and privacy indicators.",
-                      L"\u0641\u0639\u0627\u0644 \u06CC\u0627 \u063A\u06CC\u0631\u0641\u0639\u0627\u0644 \u06A9\u0631\u062F\u0646 \u062F\u0627\u0634\u0628\u0648\u0631\u062F\u0647\u0627 \u0648 \u0642\u0627\u0628\u0644\u06CC\u062A\u200C\u0647\u0627\u06CC \u0647\u0648\u0634\u0645\u0646\u062F."));
-        drawToggle(Tr(L"macOS Control Center Tab", L"\u062A\u0628 Control Center \u0645\u06A9"),
-                   Tr(L"Quick Wi-Fi, Bluetooth, Night Light, Dock toggle & Screenshot inside Island", L"\u062F\u0633\u062A\u0631\u0633\u06CC \u0633\u0631\u06CC\u0639 \u0648\u0627\u06CC\u200C\u0641\u0627\u06CC\u060C \u0628\u0644\u0648\u062A\u0648\u062B\u060C \u0646\u0648\u0631 \u0634\u0628 \u0648 \u062F\u0627\u06A9"),
+    }
+    // === TAB 2: Modules & Weather City Picker ===
+    else if (g_activeTab == 2) {
+        drawHeader(Tr(L"Modules & Weather Location", L"\u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627 \u0648 \u0634\u0647\u0631 \u0622\u0628\u200C\u0648\u0647\u0648\u0627"),
+                   Tr(L"Pick your real weather city (overrides VPN IP) and toggle Island dashboards.",
+                      L"\u0634\u0647\u0631 \u0648\u0627\u0642\u0639\u06CC \u062E\u0648\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F (\u062D\u062A\u06CC \u0628\u0627 VPN \u062F\u0642\u06CC\u0642 \u0627\u0633\u062A) \u0648 \u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627 \u0631\u0627 \u06A9\u0646\u062A\u0631\u0644 \u06A9\u0646\u06CC\u062F."));
+        drawChoices(Tr(L"Weather City (Overrides VPN IP Instantly)", L"\u0634\u0647\u0631 \u0622\u0628\u200C\u0648\u0647\u0648\u0627 (\u062F\u0642\u06CC\u0642 \u062D\u062A\u06CC \u0628\u0627 VPN)"), L"Modules.WeatherCity", {
+            {L"",        Tr(L"Auto (IP)", L"\u062E\u0648\u062F\u06A9\u0627\u0631 (IP)")},
+            {L"Tehran",  Tr(L"Tehran",    L"\u062A\u0647\u0631\u0627\u0646")},
+            {L"Mashhad", Tr(L"Mashhad",   L"\u0645\u0634\u0647\u062F")},
+            {L"Isfahan", Tr(L"Isfahan",   L"\u0627\u0635\u0641\u0647\u0627\u0646")},
+            {L"Shiraz",  Tr(L"Shiraz",    L"\u0634\u06CC\u0631\u0627\u0632")},
+            {L"Tabriz",  Tr(L"Tabriz",    L"\u062A\u0628\u0631\u06CC\u0632")},
+            {L"Karaj",   Tr(L"Karaj",     L"\u06A9\u0631\u062C")},
+            {L"Ahvaz",   Tr(L"Ahvaz",     L"\u0627\u0647\u0648\u0627\u0632")}
+        }, 4);
+        drawToggle(Tr(L"macOS Bento Control Center", L"\u062A\u0628 Control Center \u0645\u06A9"),
+                   Tr(L"Quick Wi-Fi, Bluetooth, Night Light, Auto-Hide, Snip, Lock & Studio", L"\u062F\u0633\u062A\u0631\u0633\u06CC \u0633\u0631\u06CC\u0639 \u0648\u0627\u06CC\u200C\u0641\u0627\u06CC\u060C \u0628\u0644\u0648\u062A\u0648\u062B\u060C \u0646\u0648\u0631 \u0634\u0628\u060C \u0627\u062A\u0648\u0647\u0627\u06CC\u062F \u0648 \u0627\u0633\u06A9\u0631\u06CC\u0646\u200C\u0634\u0627\u062A"),
                    L"Notchly.ControlCenterModule");
         drawToggle(Tr(L"Per-App Media Volume Scroll", L"\u06A9\u0646\u062A\u0631\u0644 \u0648\u0644\u0648\u0645 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC \u0622\u0647\u0646\u06AF \u0628\u0627 \u0627\u0633\u06A9\u0631\u0648\u0644"),
                    Tr(L"Scrolling on the media pill adjusts only the playing app (WASAPI), not whole Windows", L"\u0627\u0633\u06A9\u0631\u0648\u0644 \u0631\u0648\u06CC \u0645\u0648\u0632\u06CC\u06A9 \u0641\u0642\u0637 \u0635\u062F\u0627\u06CC \u0647\u0645\u0627\u0646 \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u06A9\u0645 \u0648 \u0632\u06CC\u0627\u062F \u0645\u06CC\u200C\u06A9\u0646\u062F"),
                    L"Notchly.PerAppMediaScroll");
         drawToggle(Tr(L"Suppress YouTube & Shorts Popups", L"\u0633\u0627\u06CC\u0644\u0646\u062A \u0647\u0648\u0634\u0645\u0646\u062F \u06CC\u0648\u062A\u06CC\u0648\u0628 \u0648 \u0634\u0648\u0631\u062A"),
-                   Tr(L"Stop browser YouTube/Shorts/TikTok videos from auto-expanding the island", L"\u062C\u0644\u0648\u06AF\u06CC\u0631\u06CC \u0627\u0632 \u0628\u0627\u0644\u0627 \u0648 \u067E\u0627\u06CC\u06CC\u0646 \u0631\u0641\u062A\u0646 \u0627\u06CC\u0644\u0646\u062F \u0647\u0646\u06AF\u0627\u0645 \u062F\u06CC\u062F\u0646 \u06CC\u0648\u062A\u06CC\u0648\u0628 \u0648 \u0634\u0648\u0631\u062A"),
+                   Tr(L"Stop browser YouTube/Shorts/TikTok videos from popping the island up and down", L"\u062C\u0644\u0648\u06AF\u06CC\u0631\u06CC \u0627\u0632 \u0628\u0627\u0644\u0627 \u0648 \u067E\u0627\u06CC\u06CC\u0646 \u0631\u0641\u062A\u0646 \u0627\u06CC\u0644\u0646\u062F \u0647\u0646\u06AF\u0627\u0645 \u062F\u06CC\u062F\u0646 \u06CC\u0648\u062A\u06CC\u0648\u0628 \u0648 \u0634\u0648\u0631\u062A"),
                    L"Notchly.SuppressYouTubeShorts");
         drawToggle(Tr(L"Live Lyrics & Karaoke", L"\u0645\u062A\u0646 \u0632\u0646\u062F\u0647 \u0622\u0647\u0646\u06AF (Lyrics)"),
                    Tr(L"Synchronized LRCLIB live lyrics with word glow", L"\u0646\u0645\u0627\u06CC\u0634 \u0644\u06CC\u0631\u06CC\u06A9 \u0647\u0645\u0627\u0647\u0646\u06AF \u0628\u0627 \u067E\u062E\u0634 \u0622\u0647\u0646\u06AF"),
@@ -433,33 +607,17 @@ void DrawSettingsUi(HWND hwnd) {
                    Tr(L"Drop files onto the island to hold and drag into any app", L"\u06A9\u0634\u06CC\u062F\u0646 \u0648 \u0646\u06AF\u0647\u200C\u062F\u0627\u0634\u062A\u0646 \u0641\u0627\u06CC\u0644\u200C\u0647\u0627 \u0631\u0648\u06CC \u0627\u06CC\u0644\u0646\u062F"),
                    L"Modules.FileTrayModule");
         drawToggle(Tr(L"Weather Dashboard", L"\u0648\u0636\u0639\u06CC\u062A \u0622\u0628\u200C\u0648\u0647\u0648\u0627"),
-                   Tr(L"Live local temperature, humidity, and wind conditions", L"\u062F\u0645\u0627\u060C \u0631\u0637\u0648\u0628\u062A \u0648 \u0628\u0627\u062F \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u0632\u0646\u062F\u0647"),
+                   Tr(L"Live temperature, humidity & wind card inside the island", L"\u062F\u0645\u0627\u060C \u0631\u0637\u0648\u0628\u062A \u0648 \u0628\u0627\u062F \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u0632\u0646\u062F\u0647"),
                    L"Modules.Weather");
         drawToggle(Tr(L"Camera & Mic Privacy Dots", L"\u0646\u0642\u0627\u0637 \u062D\u0631\u06CC\u0645 \u062E\u0635\u0648\u0635\u06CC (\u062F\u0648\u0631\u0628\u06CC\u0646 \u0648 \u0645\u06CC\u06A9\u0631\u0648\u0641\u0648\u0646)"),
                    Tr(L"Green dot when camera is active, orange dot when mic is active", L"\u0646\u0642\u0637\u0647 \u0633\u0628\u0632 \u0628\u0631\u0627\u06CC \u062F\u0648\u0631\u0628\u06CC\u0646 \u0648 \u0646\u0627\u0631\u0646\u062C\u06CC \u0628\u0631\u0627\u06CC \u0645\u06CC\u06A9\u0631\u0648\u0641\u0648\u0646"),
                    L"Indicators.PrivacyDots");
-    } else if (g_activeTab == 3) {
-        drawHeader(Tr(L"Optional macOS Floating Dock", L"\u062F\u0627\u06A9 \u0634\u0646\u0627\u0648\u0631 \u0645\u06A9 (\u0627\u062E\u062A\u06CC\u0627\u0631\u06CC)"),
-                   Tr(L"A sleek Direct2D glass dock at the bottom of your screen — toggle ON or OFF anytime.",
-                      L"\u062F\u0627\u06A9 \u0634\u06CC\u0634\u0647\u200C\u0627\u06CC \u0634\u0628\u06CC\u0647 \u0645\u06A9 \u062F\u0631 \u067E\u0627\u06CC\u06CC\u0646 \u0635\u0641\u062D\u0647 \u06A9\u0647 \u0647\u0631 \u0632\u0645\u0627\u0646 \u0628\u062E\u0648\u0627\u0647\u06CC\u062F \u062E\u0627\u0645\u0648\u0634 \u06CC\u0627 \u0631\u0648\u0634\u0646 \u0645\u06CC\u200C\u0634\u0648\u062F."));
-        drawToggle(Tr(L"Enable Bottom macOS Dock", L"\u0641\u0639\u0627\u0644\u200C\u0633\u0627\u0632\u06CC \u062F\u0627\u06A9 \u0645\u06A9 \u067E\u0627\u06CC\u06CC\u0646 \u0635\u0641\u062D\u0647"),
-                   Tr(L"Uses zero CPU/RAM when turned OFF. Right-click any dock icon to pin/unpin.", L"\u0648\u0642\u062A\u06CC \u062E\u0627\u0645\u0648\u0634 \u0628\u0627\u0634\u062F \u0647\u06CC\u0686 \u0645\u0635\u0631\u0641\u06CC \u0646\u062F\u0627\u0631\u062F. \u0628\u0627 \u06A9\u0644\u06CC\u06A9 \u0631\u0627\u0633\u062A \u0631\u0648\u06CC \u0622\u06CC\u06A9\u0648\u0646\u200C\u0647\u0627 \u067E\u06CC\u0646 \u06A9\u0646\u06CC\u062F."),
-                   L"Notchly.DockEnabled");
-        drawToggle(Tr(L"macOS Hover Magnification", L"\u0628\u0632\u0631\u06AF\u200C\u0646\u0645\u0627\u06CC\u06CC \u0641\u0646\u0631\u06CC \u0622\u06CC\u06A9\u0648\u0646\u200C\u0647\u0627"),
-                   Tr(L"Smooth Apple wave zoom effect as your cursor glides across icons", L"\u0627\u0641\u06A9\u062A \u0645\u0648\u062C\u06CC \u0628\u0632\u0631\u06AF \u0634\u062F\u0646 \u0622\u06CC\u06A9\u0648\u0646\u200C\u0647\u0627 \u0632\u06CC\u0631 \u0645\u0648\u0633"),
-                   L"Notchly.DockMagnify");
-        drawToggle(Tr(L"Auto-Hide Dock Until Bottom Edge", L"\u0645\u062E\u0641\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u062F\u0627\u06A9"),
-                   Tr(L"Slide dock off-screen until your cursor touches the bottom edge", L"\u062A\u0627 \u0632\u0645\u0627\u0646\u06CC \u06A9\u0647 \u0645\u0648\u0633 \u0628\u0647 \u067E\u0627\u06CC\u06CC\u0646 \u0635\u0641\u062D\u0647 \u0646\u0631\u0648\u062F \u0645\u062E\u0641\u06CC \u0628\u0645\u0627\u0646\u062F"),
-                   L"Notchly.DockAutoHide");
-        drawToggle(Tr(L"Hide Dock in Fullscreen Apps", L"\u0645\u062E\u0641\u06CC \u062F\u0631 \u0628\u0627\u0632\u06CC \u0648 \u062A\u0645\u0627\u0645\u200C\u0635\u0641\u062D\u0647"),
-                   Tr(L"Automatically hide the dock while playing games or fullscreen videos", L"\u0645\u062E\u0641\u06CC \u0634\u062F\u0646 \u062E\u0648\u062F\u06A9\u0627\u0631 \u062F\u0631 \u0628\u0631\u0646\u0627\u0645\u0647\u200C\u0647\u0627\u06CC \u062A\u0645\u0627\u0645\u200C\u0635\u0641\u062D\u0647"),
-                   L"Notchly.DockHideFullscreen");
-        drawSlider(Tr(L"Dock Icon Size", L"\u0627\u0646\u062F\u0627\u0632\u0647 \u0622\u06CC\u06A9\u0648\u0646\u200C\u0647\u0627\u06CC \u062F\u0627\u06A9"), L"Notchly.DockIconSize", 34, 62, L" px");
-        drawSlider(Tr(L"Dock Glass Opacity", L"\u0634\u0641\u0627\u0641\u06CC\u062A \u0634\u06CC\u0634\u0647 \u062F\u0627\u06A9"), L"Notchly.DockOpacity", 35, 100, L"%");
-    } else if (g_activeTab == 4) {
-        drawHeader(Tr(L"Language, Persian & Smart Copy", L"\u0632\u0628\u0627\u0646\u060C \u062A\u0642\u0648\u06CC\u0645 \u0634\u0645\u0633\u06CC \u0648 \u06A9\u067E\u06CC \u0647\u0648\u0634\u0645\u0646\u062F"),
-                   Tr(L"Switch UI language between English, Persian (فارسی), and Fingilish + Shamsi calendar.",
-                      L"\u062A\u063A\u06CC\u06CC\u0631 \u0632\u0628\u0627\u0646 \u0628\u0631\u0646\u0627\u0645\u0647\u060C \u062A\u0642\u0648\u06CC\u0645 \u0634\u0645\u0633\u06CC (\u062C\u0644\u0627\u0644\u06CC) \u0648 \u062A\u0628\u062F\u06CC\u0644 \u0647\u0648\u0634\u0645\u0646\u062F \u06A9\u0644\u06CC\u067E\u200C\u0628\u0648\u0631\u062F."));
+    }
+    // === TAB 3: Language, Shamsi & Smart Copy ===
+    else if (g_activeTab == 3) {
+        drawHeader(Tr(L"Language, Shamsi & Smart Copy", L"\u0632\u0628\u0627\u0646\u060C \u062A\u0642\u0648\u06CC\u0645 \u0634\u0645\u0633\u06CC \u0648 \u06A9\u067E\u06CC \u0647\u0648\u0634\u0645\u0646\u062F"),
+                   Tr(L"Tip: Left-click directly on the Calendar inside the Island anytime to flip Shamsi <-> Gregorian!",
+                      L"\u0646\u06A9\u062A\u0647: \u0647\u0631 \u0632\u0645\u0627\u0646 \u0631\u0648\u06CC \u062A\u0642\u0648\u06CC\u0645 \u0627\u06CC\u0644\u0646\u062F \u0686\u067E\u200C\u06A9\u0644\u06CC\u06A9 \u06A9\u0646\u06CC\u062F \u0628\u06CC\u0646 \u0634\u0645\u0633\u06CC \u0648 \u0645\u06CC\u0644\u0627\u062F\u06CC \u0633\u0648\u06CC\u0686 \u0645\u06CC\u200C\u0634\u0648\u062F!"));
         drawChoices(Tr(L"Interface Language", L"\u0632\u0628\u0627\u0646 \u0631\u0627\u0628\u0637 \u06A9\u0627\u0631\u0628\u0631\u06CC"), L"Modules.Language", {
             {L"en",        L"English"},
             {L"fa",        L"\u0641\u0627\u0631\u0633\u06CC"},
@@ -467,18 +625,20 @@ void DrawSettingsUi(HWND hwnd) {
             {L"auto",      L"Auto"}
         });
         drawToggle(Tr(L"Shamsi (Jalali) Calendar", L"\u062A\u0642\u0648\u06CC\u0645 \u0634\u0645\u0633\u06CC (\u062C\u0644\u0627\u0644\u06CC)"),
-                   Tr(L"Display Solar Hijri months, weekdays, and grid inside the Calendar dashboard", L"\u0646\u0645\u0627\u06CC\u0634 \u0645\u0627\u0647\u200C\u0647\u0627 \u0648 \u062C\u062F\u0648\u0644 \u06A9\u0627\u0645\u0644 \u062A\u0642\u0648\u06CC\u0645 \u0634\u0645\u0633\u06CC \u062F\u0631 \u0627\u06CC\u0644\u0646\u062F"),
+                   Tr(L"Also toggles instantly with 1 left-click on the Calendar card", L"\u0628\u0627 \u0686\u067E\u200C\u06A9\u0644\u06CC\u06A9 \u0631\u0648\u06CC \u062E\u0648\u062F \u062A\u0642\u0648\u06CC\u0645 \u0627\u06CC\u0644\u0646\u062F \u0647\u0645 \u0622\u0646\u06CC \u062A\u063A\u06CC\u06CC\u0631 \u0645\u06CC\u200C\u06A9\u0646\u062F"),
                    L"Notchly.ShamsiCalendar");
         drawToggle(Tr(L"Smart Copy Engine", L"\u0645\u0648\u062A\u0648\u0631 \u06A9\u067E\u06CC \u0647\u0648\u0634\u0645\u0646\u062F (Smart Copy)"),
-                   Tr(L"Auto-detect Gregorian<->Shamsi dates, math equations, HEX colors & URLs when copied", L"\u062A\u0634\u062E\u06CC\u0635 \u062E\u0648\u062F\u06A9\u0627\u0631 \u062A\u0627\u0631\u06CC\u062E \u0634\u0645\u0633\u06CC/\u0645\u06CC\u0644\u0627\u062F\u06CC\u060C \u0645\u062D\u0627\u0633\u0628\u0627\u062A \u0631\u06CC\u0627\u0636\u06CC \u0648 \u06A9\u062F \u0631\u0646\u06AF"),
+                   Tr(L"Auto-detect Gregorian<->Shamsi dates, math equations, HEX colors & URLs", L"\u062A\u0634\u062E\u06CC\u0635 \u062E\u0648\u062F\u06A9\u0627\u0631 \u062A\u0627\u0631\u06CC\u062E \u0634\u0645\u0633\u06CC/\u0645\u06CC\u0644\u0627\u062F\u06CC\u060C \u0645\u062D\u0627\u0633\u0628\u0627\u062A \u0631\u06CC\u0627\u0636\u06CC \u0648 \u06A9\u062F \u0631\u0646\u06AF"),
                    L"Notchly.SmartCopy");
         drawToggle(Tr(L"Show Seconds on Clock", L"\u0646\u0645\u0627\u06CC\u0634 \u062B\u0627\u0646\u06CC\u0647 \u062F\u0631 \u0633\u0627\u0639\u062A"),
-                   Tr(L"Include seconds in the Idle clock view", L"\u0646\u0645\u0627\u06CC\u0634 \u062B\u0627\u0646\u06CC\u0647\u200C\u0634\u0645\u0627\u0631 \u0631\u0648\u06CC \u0633\u0627\u0639\u062A \u0627\u06CC\u0644\u0646\u062F"),
+                   Tr(L"Include live seconds in the Idle clock view", L"\u0646\u0645\u0627\u06CC\u0634 \u062B\u0627\u0646\u06CC\u0647\u200C\u0634\u0645\u0627\u0631 \u0631\u0648\u06CC \u0633\u0627\u0639\u062A \u0627\u06CC\u0644\u0646\u062F"),
                    L"Modules.ShowSeconds");
-    } else if (g_activeTab == 5) {
+    }
+    // === TAB 4: System & Updates ===
+    else if (g_activeTab == 4) {
         drawHeader(Tr(L"System, Updates & About", L"\u0633\u06CC\u0633\u062A\u0645\u060C \u0622\u067E\u062F\u06CC\u062A \u0648 \u062F\u0631\u0628\u0627\u0631\u0647"),
-                   Tr(L"Notchly v2.0.0 — Pure Native C++ / Direct2D Engine (MIT License).",
-                      L"Notchly v2.0.0 — \u0645\u0648\u062A\u0648\u0631 \u0646\u06CC\u062A\u06CC\u0648 C++ / Direct2D (\u0644\u0627\u06CC\u0633\u0646\u0633 MIT)."));
+                   Tr(L"Notchly v2.1.0 — Pure Native C++ / Direct2D Engine (MIT License).",
+                      L"Notchly v2.1.0 — \u0645\u0648\u062A\u0648\u0631 \u0646\u06CC\u062A\u06CC\u0648 C++ / Direct2D (\u0644\u0627\u06CC\u0633\u0646\u0633 MIT)."));
         drawToggle(Tr(L"Launch at Windows Startup", L"\u0627\u062C\u0631\u0627\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u0628\u0627 \u0648\u06CC\u0646\u062F\u0648\u0632"),
                    Tr(L"Start Notchly automatically whenever you sign in", L"\u0627\u062C\u0631\u0627\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u067E\u0633 \u0627\u0632 \u0631\u0648\u0634\u0646 \u0634\u062F\u0646 \u0633\u06CC\u0633\u062A\u0645"),
                    L"Notchly.LaunchAtStartup", true);
@@ -494,6 +654,13 @@ void DrawSettingsUi(HWND hwnd) {
     const float totalContentH = (y + g_scrollY) + 24.0f;
     g_maxScrollY = std::max(0.0f, totalContentH - H);
     g_scrollY = std::clamp(g_scrollY, 0.0f, g_maxScrollY);
+
+    // Sleek custom scrollbar indicator
+    if (g_maxScrollY > 4.0f) {
+        float thumbH = std::max(36.0f, (H / totalContentH) * (H - 24.0f));
+        float thumbY = 12.0f + (g_scrollY / g_maxScrollY) * (H - 24.0f - thumbH);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(W - 9.0f, thumbY, W - 4.0f, thumbY + thumbH), 2.5f, 2.5f), bTrack.Get());
+    }
 
     g_sRt->PopAxisAlignedClip();
 
@@ -528,9 +695,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_ERASEBKGND:
             return 1;
         case WM_SIZE: {
-            if (g_sRt) {
-                g_sRt->Resize(D2D1::SizeU(LOWORD(lp), HIWORD(lp)));
-            }
+            if (g_sRt) g_sRt->Resize(D2D1::SizeU(LOWORD(lp), HIWORD(lp)));
             if (wp != SIZE_MINIMIZED && LOWORD(lp) > 400 && HIWORD(lp) > 300) {
                 Wh_SetIntValue(L"SettingsWinW", LOWORD(lp));
                 Wh_SetIntValue(L"SettingsWinH", HIWORD(lp));
@@ -595,6 +760,8 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                             Wh_SetIntValue(L"NotchStyleOverride", -1);
                         } else if (h.key == L"Themes.ThemePreset") {
                             Wh_SetIntValue(L"ThemePresetOverride", -1);
+                        } else if (h.key == L"Behavior.AutoHideIdleSeconds" && h.strVal != L"0") {
+                            NotchlyStore::SetInt(L"Behavior.UnhideOnHover", 1);
                         }
                         NotchlyStore::SaveSettings();
                         NotchlyApp_ApplyAllSettings();
@@ -612,12 +779,12 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(wp);
-            g_scrollY = std::clamp(g_scrollY - (delta > 0 ? 44.0f : -44.0f), 0.0f, g_maxScrollY);
+            g_scrollY = std::clamp(g_scrollY - (delta > 0 ? 48.0f : -48.0f), 0.0f, g_maxScrollY);
             InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
         case WM_SETTINGS_SELECT_TAB:
-            g_activeTab = std::clamp((int)wp, 0, 5);
+            g_activeTab = std::clamp((int)wp, 0, 4);
             g_scrollY = 0.0f;
             SetForegroundWindow(hwnd);
             InvalidateRect(hwnd, nullptr, FALSE);
@@ -641,18 +808,24 @@ void SettingsThreadMain(int initialTab) {
 
     if (g_sDwrite) {
         g_sDwrite->CreateTextFormat(L"Segoe UI Variable", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                    DWRITE_FONT_STRETCH_NORMAL, 20.0f, L"en-us", &g_fTitle);
-        g_sDwrite->CreateTextFormat(L"Segoe UI Variable", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                    DWRITE_FONT_STRETCH_NORMAL, 15.0f, L"en-us", &g_fSection);
+                                    DWRITE_FONT_STRETCH_NORMAL, 21.0f, L"en-us", &g_fTitle);
+        g_sDwrite->CreateTextFormat(L"Segoe UI Variable", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL,
+                                    DWRITE_FONT_STRETCH_NORMAL, 18.0f, L"en-us", &g_fBrand);
         g_sDwrite->CreateTextFormat(L"Segoe UI Variable", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
                                     DWRITE_FONT_STRETCH_NORMAL, 13.5f, L"en-us", &g_fBody);
         g_sDwrite->CreateTextFormat(L"Segoe UI Variable", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
                                     DWRITE_FONT_STRETCH_NORMAL, 11.5f, L"en-us", &g_fSmall);
         g_sDwrite->CreateTextFormat(L"Segoe UI Variable", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
                                     DWRITE_FONT_STRETCH_NORMAL, 12.5f, L"en-us", &g_fCenter);
+        g_sDwrite->CreateTextFormat(L"Segoe UI Variable", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                                    DWRITE_FONT_STRETCH_NORMAL, 10.5f, L"en-us", &g_fCenterSmall);
         if (g_fCenter) {
             g_fCenter->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             g_fCenter->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        }
+        if (g_fCenterSmall) {
+            g_fCenterSmall->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            g_fCenterSmall->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
     }
 
@@ -664,12 +837,12 @@ void SettingsThreadMain(int initialTab) {
     wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(101));
     RegisterClassExW(&wc);
 
-    int savedW = std::clamp(Wh_GetIntValue(L"SettingsWinW", 840), 680, 1280);
-    int savedH = std::clamp(Wh_GetIntValue(L"SettingsWinH", 600), 480, 960);
+    int savedW = std::clamp(Wh_GetIntValue(L"SettingsWinW", 880), 700, 1280);
+    int savedH = std::clamp(Wh_GetIntValue(L"SettingsWinH", 620), 500, 960);
     int sx = (GetSystemMetrics(SM_CXSCREEN) - savedW) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - savedH) / 2;
 
-    g_activeTab = std::clamp(initialTab, 0, 5);
+    g_activeTab = std::clamp(initialTab, 0, 4);
     g_scrollY = 0.0f;
 
     HWND hwnd = CreateWindowExW(
@@ -677,11 +850,10 @@ void SettingsThreadMain(int initialTab) {
         WS_OVERLAPPEDWINDOW,
         sx, sy, savedW, savedH, nullptr, nullptr, wc.hInstance, nullptr);
 
-    // Enable Win11 Dark Titlebar & Rounded Corners
     BOOL dark = TRUE;
-    DwmSetWindowAttribute(hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
-    int corner = 2 /*DWMWCP_ROUND*/;
-    DwmSetWindowAttribute(hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, &corner, sizeof(corner));
+    DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
+    int corner = 2;
+    DwmSetWindowAttribute(hwnd, 33, &corner, sizeof(corner));
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMtx);
@@ -703,10 +875,11 @@ void SettingsThreadMain(int initialTab) {
         g_settingsHwnd = nullptr;
     }
     g_fTitle.Reset();
-    g_fSection.Reset();
+    g_fBrand.Reset();
     g_fBody.Reset();
     g_fSmall.Reset();
     g_fCenter.Reset();
+    g_fCenterSmall.Reset();
     g_sRt.Reset();
     g_sDwrite.Reset();
     g_sD2d.Reset();

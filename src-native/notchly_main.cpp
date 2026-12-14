@@ -62,7 +62,8 @@ void ShowTrayMenu(HWND hwnd) {
     AppendMenuW(menu, MF_STRING, 1, L"Notchly Settings Studio...");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 2, L"Show / Hide Island (Ctrl+Alt+D)");
-    AppendMenuW(menu, MF_STRING | (NotchlyDock_IsEnabled() ? MF_CHECKED : 0), 3, L"Bottom macOS Dock");
+    const bool peekOn = (NotchlyStore::GetString(L"Behavior.AutoHideIdleSeconds", L"0") == L"-1");
+    AppendMenuW(menu, MF_STRING | (peekOn ? MF_CHECKED : 0), 3, L"Auto-Hide (Hover Top Edge)");
 
     // Quick Shape submenu
     std::wstring curShape = NotchlyStore::GetString(L"Appearance.ShapeStyle", L"default");
@@ -89,11 +90,14 @@ void ShowTrayMenu(HWND hwnd) {
     switch (cmd) {
         case 1: NotchlySettings_Open(0); break;
         case 2: NotchlyIsland_ToggleVisibility(); break;
-        case 3:
-            NotchlyStore::SetInt(L"Notchly.DockEnabled", NotchlyDock_IsEnabled() ? 0 : 1);
+        case 3: {
+            const bool curPeek = (NotchlyStore::GetString(L"Behavior.AutoHideIdleSeconds", L"0") != L"0");
+            NotchlyStore::SetString(L"Behavior.AutoHideIdleSeconds", curPeek ? L"0" : L"-1");
+            NotchlyStore::SetInt(L"Behavior.UnhideOnHover", 1);
             NotchlyStore::SaveSettings();
             NotchlyApp_ApplyAllSettings();
             break;
+        }
         case 4: NotchlyNotes_OpenQuickAddDialog(hwnd); break;
         case 5: NotchlyApp_SetLaunchAtStartup(!NotchlyApp_GetLaunchAtStartup()); break;
         case 6: NotchlyApp_CheckForUpdatesAsync(false); break;
@@ -168,7 +172,7 @@ void RunUpdateCheck(bool silent) {
     WinHttpCloseHandle(hSess);
 
     std::string tag = ExtractJsonField(body, "tag_name");
-    if (!tag.empty() && IsNewerVersion(tag, "2.0.0")) {
+    if (!tag.empty() && IsNewerVersion(tag, "2.1.0")) {
         std::wstring msg = L"A new version of Notchly (" + NotchlyStore::Utf8ToWide(tag) +
                            L") is available on GitHub!\n\nOpen the release page to download it now?";
         if (MessageBoxW(nullptr, msg.c_str(), L"Notchly Update Available", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
@@ -176,7 +180,7 @@ void RunUpdateCheck(bool silent) {
             ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
     } else if (!silent) {
-        MessageBoxW(nullptr, L"You are running the latest version of Notchly (v2.0.0).",
+        MessageBoxW(nullptr, L"You are running the latest version of Notchly (v2.1.0).",
                     L"Notchly — Up to Date", MB_OK | MB_ICONINFORMATION);
     }
     g_updateInFlight = false;
@@ -201,7 +205,6 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_APP_RELOAD_ALL:
             NotchlyIsland_ReloadSettings();
-            NotchlyDock_ReloadSettings();
             return 0;
         case WM_APP_EXIT:
             DestroyWindow(hwnd);
@@ -221,7 +224,6 @@ void NotchlyApp_ApplyAllSettings() {
         PostMessageW(g_hostHwnd, WM_APP_RELOAD_ALL, 0, 0);
     } else {
         NotchlyIsland_ReloadSettings();
-        NotchlyDock_ReloadSettings();
     }
 }
 
@@ -300,9 +302,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR cmdLine, int) {
     // Start Core Native Direct2D Island Engine
     NotchlyIsland_Start();
 
-    // Start Optional macOS Floating Dock (only if enabled)
-    NotchlyDock_Start();
-
     // Optional CLI flags (--settings opens Settings Studio immediately)
     if (cmdLine && wcsstr(cmdLine, L"--settings") != nullptr) {
         NotchlySettings_Open(0);
@@ -320,7 +319,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR cmdLine, int) {
     }
 
     NotchlySettings_Close();
-    NotchlyDock_Stop();
     NotchlyIsland_Stop();
 
     CoUninitialize();

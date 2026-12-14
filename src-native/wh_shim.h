@@ -9,7 +9,7 @@
 #define WH_MOD_ID L"notchly"
 #endif
 #ifndef WH_MOD_VERSION
-#define WH_MOD_VERSION L"2.0.0"
+#define WH_MOD_VERSION L"2.1.0"
 #endif
 #include <cstdio>
 #include <cstring>
@@ -304,22 +304,17 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defStr(L"Shortcuts.SongIdModifiers", L"ctrl_alt");
     defStr(L"Shortcuts.SongIdKey", L"R");
 
-    // === Notchly v2.0 Exclusive Settings ===
-    defStr(L"Notchly.Skin", L"none");             // none, nebula, venom, storm, water, lava, ice, cyber, ember, reactor, crimson, nightsky, aurora, neonpulse
-    defInt(L"Notchly.DockEnabled", 0);            // Toggleable bottom macOS Floating Dock (OFF by default, 1-click toggle)
-    defInt(L"Notchly.DockAutoHide", 0);           // Auto-hide bottom dock when not hovered
-    defInt(L"Notchly.DockHideFullscreen", 1);     // Auto-hide bottom dock in fullscreen apps
-    defInt(L"Notchly.DockMagnify", 1);            // Apple macOS hover magnification
-    defInt(L"Notchly.DockIconSize", 46);          // Base icon size (36-64)
-    defInt(L"Notchly.DockOpacity", 86);           // Dock glass opacity
+    // === Notchly v2.1 Exclusive Settings ===
+    defStr(L"Notchly.Skin", L"none");             // none, prism, nebula, aurora, cyber, ember, ocean
     defInt(L"Notchly.ControlCenterModule", 1);    // macOS Control Center dashboard tab in Island
-    defInt(L"Notchly.NotesModule", 1);            // Quick Notes & Reminders tab in Island
-    defInt(L"Notchly.ShamsiCalendar", 0);         // Jalali/Shamsi calendar mode (auto-enabled when fa selected or toggled)
+    defInt(L"Notchly.NotesModule", 1);            // Quick Notes & Reminders
+    defInt(L"Notchly.ShamsiCalendar", 0);         // Jalali/Shamsi calendar mode (left-click calendar toggles!)
     defInt(L"Notchly.SmartCopy", 1);              // Smart Copy (Gregorian<->Shamsi, Math, Hex Color, URL)
     defInt(L"Notchly.PerAppMediaScroll", 1);      // Scroll on media pill adjusts only active media app volume (WASAPI)
     defInt(L"Notchly.SuppressYouTubeShorts", 1);  // Suppress YouTube / Shorts / TikTok transient video popups
+    defInt(L"Notchly.AutoHideOnVideo", 1);        // Auto-hide island while watching YouTube / Anime / Video players
     defInt(L"Notchly.LaunchAtStartup", 0);        // HKCU Run entry
-    defInt(L"Notchly.AutoCheckUpdates", 1);       // GitHub Releases v2 auto-updater
+    defInt(L"Notchly.AutoCheckUpdates", 1);       // GitHub Releases auto-updater
 }
 
 inline void EnsureInitializedUnlocked(StoreData& s) {
