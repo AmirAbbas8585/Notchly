@@ -8,6 +8,7 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <winhttp.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
 #include <endpointvolume.h>
@@ -15,6 +16,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cwctype>
@@ -455,64 +457,81 @@ void NotchlyNotes_OpenQuickAddDialog(HWND owner) {
 }
 
 // ============================================================================
-// 5. System Control Center Actions
+// 5. Real In-Place Desktop Control Center Actions (WASAPI Mute/Mic + KeepAwake)
 // ============================================================================
-void NotchlyCC_OpenSettingsUri(const wchar_t* uri) {
-    ShellExecuteW(nullptr, L"open", uri, nullptr, nullptr, SW_SHOWNORMAL);
-}
+namespace {
+std::atomic<bool> g_keepAwakeEnabled{false};
 
-bool NotchlyCC_GetWifiEnabled() {
-    // Quick check via WinInet/registry fallback; full radio toggle opens ms-settings if restricted
-    HKEY hKey = nullptr;
-    DWORD val = 1, sz = sizeof(val);
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-            L"SYSTEM\\CurrentControlSet\\Services\\WlanSvc", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        RegQueryValueExW(hKey, L"Start", nullptr, nullptr, (LPBYTE)&val, &sz);
-        RegCloseKey(hKey);
-        return val != 4;
+bool QueryEndpointMute(EDataFlow flow, bool* outMuted, int* outVolPct) {
+    ComPtr<IMMDeviceEnumerator> en;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en)))) return false;
+    ComPtr<IMMDevice> dev;
+    if (FAILED(en->GetDefaultAudioEndpoint(flow, eConsole, &dev))) return false;
+    ComPtr<IAudioEndpointVolume> ep;
+    if (FAILED(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(ep.GetAddressOf())))) return false;
+    if (outMuted) {
+        BOOL m = FALSE;
+        if (SUCCEEDED(ep->GetMute(&m))) *outMuted = (m != FALSE);
+    }
+    if (outVolPct) {
+        float v = 0.0f;
+        if (SUCCEEDED(ep->GetMasterVolumeLevelScalar(&v))) *outVolPct = (int)std::lround(v * 100.0f);
     }
     return true;
 }
 
-void NotchlyCC_ToggleWifi() {
-    NotchlyCC_OpenSettingsUri(L"ms-settings:network-wifi");
-}
-
-bool NotchlyCC_GetBluetoothEnabled() {
-    HKEY hKey = nullptr;
-    DWORD val = 1, sz = sizeof(val);
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-            L"SYSTEM\\CurrentControlSet\\Services\\bthserv", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        RegQueryValueExW(hKey, L"Start", nullptr, nullptr, (LPBYTE)&val, &sz);
-        RegCloseKey(hKey);
-        return val != 4;
+void ToggleEndpointMute(EDataFlow flow) {
+    ComPtr<IMMDeviceEnumerator> en;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en)))) return;
+    ComPtr<IMMDevice> dev;
+    if (FAILED(en->GetDefaultAudioEndpoint(flow, eConsole, &dev))) return;
+    ComPtr<IAudioEndpointVolume> ep;
+    if (FAILED(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(ep.GetAddressOf())))) return;
+    BOOL m = FALSE;
+    if (SUCCEEDED(ep->GetMute(&m))) {
+        ep->SetMute(m ? FALSE : TRUE, nullptr);
     }
-    return true;
+}
+} // namespace
+
+bool NotchlyCC_IsAudioMuted() {
+    bool muted = false;
+    QueryEndpointMute(eRender, &muted, nullptr);
+    return muted;
 }
 
-void NotchlyCC_ToggleBluetooth() {
-    NotchlyCC_OpenSettingsUri(L"ms-settings:bluetooth");
+int NotchlyCC_GetAudioVolumePct() {
+    int pct = 0;
+    QueryEndpointMute(eRender, nullptr, &pct);
+    return pct;
 }
 
-bool NotchlyCC_GetNightLightEnabled() {
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\CloudStore\\Store\\DefaultAccount\\Current\\default$windows.data.bluelightreduction.bluelightreductionstate\\windows.data.bluelightreduction.bluelightreductionstate",
-            0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        BYTE data[64] = {};
-        DWORD sz = sizeof(data);
-        bool on = false;
-        if (RegQueryValueExW(hKey, L"Data", nullptr, nullptr, data, &sz) == ERROR_SUCCESS && sz > 18) {
-            on = (data[18] == 0x15);
-        }
-        RegCloseKey(hKey);
-        return on;
+void NotchlyCC_ToggleAudioMute() {
+    ToggleEndpointMute(eRender);
+}
+
+bool NotchlyCC_IsMicMuted() {
+    bool muted = false;
+    QueryEndpointMute(eCapture, &muted, nullptr);
+    return muted;
+}
+
+void NotchlyCC_ToggleMicMute() {
+    ToggleEndpointMute(eCapture);
+}
+
+bool NotchlyCC_IsKeepAwake() {
+    return g_keepAwakeEnabled.load(std::memory_order_relaxed);
+}
+
+void NotchlyCC_ToggleKeepAwake() {
+    bool next = !g_keepAwakeEnabled.load(std::memory_order_relaxed);
+    g_keepAwakeEnabled.store(next, std::memory_order_relaxed);
+    if (next) {
+        SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+    } else {
+        SetThreadExecutionState(ES_CONTINUOUS);
     }
-    return false;
-}
-
-void NotchlyCC_ToggleNightLight() {
-    NotchlyCC_OpenSettingsUri(L"ms-settings:nightlight");
 }
 
 void NotchlyCC_TriggerScreenshot() {
@@ -528,4 +547,117 @@ void NotchlyCC_TriggerScreenshot() {
 
 void NotchlyCC_LockWorkstation() {
     LockWorkStation();
+}
+
+// ============================================================================
+// 6. Open-Meteo Worldwide City Geocoding Search (No API key, fast & accurate)
+// ============================================================================
+static std::wstring UrlEncodeUtf8W(const std::wstring& w) {
+    std::string u = NotchlyStore::WideToUtf8(w);
+    std::wstring out;
+    const wchar_t* hex = L"0123456789ABCDEF";
+    for (unsigned char c : u) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '-' || c == '_' || c == '.' || c == '~') {
+            out.push_back((wchar_t)c);
+        } else {
+            out.push_back(L'%');
+            out.push_back(hex[(c >> 4) & 0xF]);
+            out.push_back(hex[c & 0xF]);
+        }
+    }
+    return out;
+}
+
+static std::string ExtractJsonStrFromObj(const std::string& obj, const std::string& key) {
+    std::string needle = "\"" + key + "\":";
+    size_t p = obj.find(needle);
+    if (p == std::string::npos) return {};
+    p += needle.size();
+    while (p < obj.size() && (obj[p] == ' ' || obj[p] == '\t')) ++p;
+    if (p >= obj.size() || obj[p] != '\"') return {};
+    std::string val;
+    if (!NotchlyStore::ParseJsonString(obj, p, val)) return {};
+    return val;
+}
+
+static double ExtractJsonNumFromObj(const std::string& obj, const std::string& key) {
+    std::string needle = "\"" + key + "\":";
+    size_t p = obj.find(needle);
+    if (p == std::string::npos) return 0.0;
+    p += needle.size();
+    while (p < obj.size() && (obj[p] == ' ' || obj[p] == '\t')) ++p;
+    return std::atof(obj.c_str() + p);
+}
+
+std::vector<WeatherCityResult> NotchlyWeather_SearchCities(const std::wstring& query) {
+    std::vector<WeatherCityResult> out;
+    if (query.size() < 2) return out;
+
+    HINTERNET hSess = WinHttpOpen(L"Notchly/2.2", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    if (!hSess) return out;
+    WinHttpSetTimeouts(hSess, 4000, 4000, 4000, 5000);
+
+    std::string body;
+    HINTERNET hConn = WinHttpConnect(hSess, L"geocoding-api.open-meteo.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (hConn) {
+        std::wstring path = L"/v1/search?name=" + UrlEncodeUtf8W(query) + L"&count=6&language=en&format=json";
+        HINTERNET hReq = WinHttpOpenRequest(hConn, L"GET", path.c_str(), nullptr,
+                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+        if (hReq) {
+            if (WinHttpSendRequest(hReq, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(hReq, nullptr)) {
+                DWORD avail = 0;
+                while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
+                    std::string chunk(avail, '\0');
+                    DWORD read = 0;
+                    if (WinHttpReadData(hReq, chunk.data(), avail, &read) && read > 0) body.append(chunk.data(), read);
+                    else break;
+                }
+            }
+            WinHttpCloseHandle(hReq);
+        }
+        WinHttpCloseHandle(hConn);
+    }
+    WinHttpCloseHandle(hSess);
+
+    size_t rpos = body.find("\"results\":[");
+    if (rpos == std::string::npos) return out;
+    size_t pos = rpos + 11;
+    while (pos < body.size() && out.size() < 6) {
+        size_t oStart = body.find('{', pos);
+        if (oStart == std::string::npos) break;
+        int depth = 0;
+        bool inStr = false;
+        size_t oEnd = oStart;
+        for (size_t i = oStart; i < body.size(); ++i) {
+            char c = body[i];
+            if (c == '\"' && (i == 0 || body[i - 1] != '\\')) inStr = !inStr;
+            if (!inStr) {
+                if (c == '{') ++depth;
+                else if (c == '}') { if (--depth == 0) { oEnd = i; break; } }
+            }
+        }
+        if (oEnd <= oStart) break;
+        std::string obj = body.substr(oStart, oEnd - oStart + 1);
+        pos = oEnd + 1;
+
+        std::wstring name = NotchlyStore::Utf8ToWide(ExtractJsonStrFromObj(obj, "name"));
+        std::wstring admin1 = NotchlyStore::Utf8ToWide(ExtractJsonStrFromObj(obj, "admin1"));
+        std::wstring country = NotchlyStore::Utf8ToWide(ExtractJsonStrFromObj(obj, "country"));
+        double lat = ExtractJsonNumFromObj(obj, "latitude");
+        double lon = ExtractJsonNumFromObj(obj, "longitude");
+        if (!name.empty()) {
+            WeatherCityResult r;
+            r.name = name;
+            r.admin1 = admin1;
+            r.country = country;
+            r.lat = lat;
+            r.lon = lon;
+            r.displayLabel = name;
+            if (!admin1.empty() && admin1 != name) r.displayLabel += L", " + admin1;
+            if (!country.empty()) r.displayLabel += L", " + country;
+            out.push_back(std::move(r));
+        }
+    }
+    return out;
 }

@@ -7,7 +7,7 @@
 // ============================================================================
 // Notchly v2.0 Cross-Module Interface
 // ============================================================================
-constexpr wchar_t kNotchlyVersion[] = L"2.1.0";
+constexpr wchar_t kNotchlyVersion[] = L"2.2.0";
 constexpr wchar_t kNotchlyGithubRepo[] = L"AmirAbbas8585/Notchly";
 
 // Island Engine (notchly_island.cpp)
@@ -76,13 +76,24 @@ std::vector<NotchlyNoteItem> NotchlyNotes_Load();
 void NotchlyNotes_Save(const std::vector<NotchlyNoteItem>& notes);
 void NotchlyNotes_OpenQuickAddDialog(HWND owner);
 
-// System Control Center helpers (Wi-Fi / Bluetooth / Night Light / DND / Power)
-bool NotchlyCC_GetWifiEnabled();
-void NotchlyCC_ToggleWifi();
-bool NotchlyCC_GetBluetoothEnabled();
-void NotchlyCC_ToggleBluetooth();
-bool NotchlyCC_GetNightLightEnabled();
-void NotchlyCC_ToggleNightLight();
-void NotchlyCC_OpenSettingsUri(const wchar_t* uri);
+// Real In-Place Desktop Control Center Actions (zero ms-settings popups!)
+bool NotchlyCC_IsAudioMuted();
+int  NotchlyCC_GetAudioVolumePct();
+void NotchlyCC_ToggleAudioMute();
+bool NotchlyCC_IsMicMuted();
+void NotchlyCC_ToggleMicMute();
+bool NotchlyCC_IsKeepAwake();
+void NotchlyCC_ToggleKeepAwake();
 void NotchlyCC_TriggerScreenshot();
 void NotchlyCC_LockWorkstation();
+
+// Open-Meteo Live Worldwide City Geocoding Search
+struct WeatherCityResult {
+    std::wstring name;
+    std::wstring admin1;
+    std::wstring country;
+    std::wstring displayLabel; // e.g. "Rasht, Gilan, Iran"
+    double lat = 0.0;
+    double lon = 0.0;
+};
+std::vector<WeatherCityResult> NotchlyWeather_SearchCities(const std::wstring& query);

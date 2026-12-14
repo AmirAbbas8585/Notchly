@@ -6560,186 +6560,148 @@ std::wstring PercentEncodeUtf8(const std::wstring& text) {
 }
 
 DWORD WINAPI WeatherThreadProc(void*) {
-    // Initial delay to avoid slowing down startup
-    WaitForSingleObject(g_stopEvent, 3000);
+    // Fast initial startup delay (1s)
+    WaitForSingleObject(g_stopEvent, 1000);
+
+    auto MapWmoToWwoAndDesc = [](int wmo, int& outWwo, std::wstring& outDesc) {
+        if (wmo == 0) { outWwo = 113; outDesc = L"Clear Sky"; }
+        else if (wmo == 1) { outWwo = 113; outDesc = L"Mainly Clear"; }
+        else if (wmo == 2) { outWwo = 116; outDesc = L"Partly Cloudy"; }
+        else if (wmo == 3) { outWwo = 119; outDesc = L"Overcast"; }
+        else if (wmo == 45 || wmo == 48) { outWwo = 143; outDesc = L"Foggy"; }
+        else if (wmo >= 51 && wmo <= 57) { outWwo = 266; outDesc = L"Drizzle"; }
+        else if (wmo >= 61 && wmo <= 67) { outWwo = 296; outDesc = L"Rain"; }
+        else if (wmo >= 71 && wmo <= 77) { outWwo = 332; outDesc = L"Snow"; }
+        else if (wmo >= 80 && wmo <= 82) { outWwo = 353; outDesc = L"Rain Showers"; }
+        else if (wmo == 85 || wmo == 86) { outWwo = 338; outDesc = L"Snow Showers"; }
+        else if (wmo >= 95) { outWwo = 200; outDesc = L"Thunderstorm"; }
+        else { outWwo = 116; outDesc = L"Cloudy"; }
+    };
+    auto DegToCompass = [](float deg) -> std::wstring {
+        static const wchar_t* dirs[8] = {L"N", L"NE", L"E", L"SE", L"S", L"SW", L"W", L"NW"};
+        int idx = static_cast<int>(std::floor((deg + 22.5f) / 45.0f)) & 7;
+        return dirs[idx];
+    };
+    auto ParseJsonFloat = [](const char* base, const char* key, float& out) -> bool {
+        const char* p = strstr(base, key);
+        if (!p) return false;
+        p += strlen(key);
+        while (*p == ' ' || *p == ':' || *p == '\"') ++p;
+        char* endp = nullptr;
+        float v = strtof(p, &endp);
+        if (endp == p) return false;
+        out = v;
+        return true;
+    };
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         std::wstring cityOverride;
+        std::wstring latStr, lonStr;
         bool isFahrenheit = false;
         bool weatherEnabled = true;
         {
-            // g_settingsMutex, not g_stateMutex: all three values below live in
-            // g_settings, so the old g_stateMutex here guarded nothing and left
-            // the weatherCity string copy racing against LoadSettings().
             std::lock_guard lock(g_settingsMutex);
             weatherEnabled = g_settings.weather;
             cityOverride = g_settings.weatherCity;
             isFahrenheit = g_settings.weatherFahrenheit;
         }
+        latStr = NotchlyStore::GetString(L"Modules.WeatherLat", L"");
+        lonStr = NotchlyStore::GetString(L"Modules.WeatherLon", L"");
 
         if (!weatherEnabled) {
             WaitForSingleObject(g_stopEvent, 2000);
             continue;
         }
 
-        std::wstring url = L"/?format=j1";
-        if (!cityOverride.empty()) {
-            const std::wstring encodedCity = PercentEncodeUtf8(cityOverride);
-            if (!encodedCity.empty()) {
-                url = L"/" + encodedCity + L"?format=j1";
+        double lat = 0.0, lon = 0.0;
+        bool haveCoords = false;
+        std::wstring cityLabel = cityOverride;
+
+        // 1. Exact saved coordinates from live Open-Meteo city search
+        if (!latStr.empty() && !lonStr.empty()) {
+            lat = _wtof(latStr.c_str());
+            lon = _wtof(lonStr.c_str());
+            haveCoords = (std::fabs(lat) > 0.001 || std::fabs(lon) > 0.001);
+        }
+        // 2. Geocode typed city name via Open-Meteo if coordinates aren't saved
+        if (!haveCoords && !cityOverride.empty()) {
+            auto found = NotchlyWeather_SearchCities(cityOverride);
+            if (!found.empty()) {
+                lat = found[0].lat;
+                lon = found[0].lon;
+                cityLabel = found[0].name;
+                if (!found[0].country.empty()) cityLabel += L", " + found[0].country;
+                haveCoords = true;
+            }
+        }
+        // 3. Auto mode: resolve IP coords via ipwho.is then query Open-Meteo
+        if (!haveCoords) {
+            std::string ipRes = HttpGet(L"ipwho.is", L"/", true);
+            if (!ipRes.empty()) {
+                float ilat = 0.0f, ilon = 0.0f;
+                if (ParseJsonFloat(ipRes.c_str(), "\"latitude\"", ilat) &&
+                    ParseJsonFloat(ipRes.c_str(), "\"longitude\"", ilon)) {
+                    lat = ilat;
+                    lon = ilon;
+                    haveCoords = true;
+                    auto extractStr = [&](const char* k) -> std::wstring {
+                        const char* p = strstr(ipRes.c_str(), k);
+                        if (!p) return {};
+                        p += strlen(k);
+                        while (*p == ' ' || *p == ':') ++p;
+                        if (*p != '\"') return {};
+                        ++p;
+                        const char* e = strchr(p, '\"');
+                        if (!e) return {};
+                        return NotchlyStore::Utf8ToWide(std::string(p, e - p));
+                    };
+                    std::wstring cName = extractStr("\"city\"");
+                    std::wstring cCountry = extractStr("\"country\"");
+                    cityLabel = cName;
+                    if (!cCountry.empty()) cityLabel += (cityLabel.empty() ? L"" : L", ") + cCountry;
+                }
             }
         }
 
-        Wh_Log(L"Weather: Requesting weather from wttr.in/host: wttr.in, path: %s", url.c_str());
-        std::string wRes = HttpGet(L"wttr.in", url.c_str(), true);
-
         bool weatherCommitted = false;
-
-        if (!wRes.empty()) {
-            Wh_Log(L"Weather: Received response from wttr.in (size: %zu bytes)", wRes.size());
-            float temp = 0.0f;
-            int code = 0;
-            std::wstring desc = L"";
-            std::wstring windSpeed = L"";
-            std::wstring windDir = L"";
-            std::wstring humidity = L"";
-            std::wstring feelsLike = L"";
-            std::wstring cityLabel = L"Local Weather";
-
-            const char* areaStr = strstr(wRes.c_str(), "\"areaName\":");
-            if (areaStr) {
-                const char* valStr = strstr(areaStr, "\"value\":");
-                if (valStr) {
-                    valStr += 8;
-                    while (*valStr == ' ' || *valStr == '\"') valStr++;
-                    const char* end = strchr(valStr, '\"');
-                    if (end) {
-                        std::string cityA(valStr, end - valStr);
-                        int wchars_num = MultiByteToWideChar(CP_UTF8, 0, cityA.c_str(), -1, NULL, 0);
-                        if (wchars_num > 0) {
-                            std::vector<wchar_t> wstr(wchars_num);
-                            MultiByteToWideChar(CP_UTF8, 0, cityA.c_str(), -1, &wstr[0], wchars_num);
-                            cityLabel = wstr.data();
-                        }
-                    }
+        if (haveCoords) {
+            wchar_t pathBuf[256] = {};
+            swprintf_s(pathBuf,
+                L"/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m&temperature_unit=%s&wind_speed_unit=%s",
+                lat, lon, isFahrenheit ? L"fahrenheit" : L"celsius", isFahrenheit ? L"mph" : L"kmh");
+            std::string wRes = HttpGet(L"api.open-meteo.com", pathBuf, true);
+            const char* curPos = wRes.empty() ? nullptr : strstr(wRes.c_str(), "\"current\":");
+            if (curPos) {
+                float temp = 0.0f, feels = 0.0f, hum = 0.0f, wind = 0.0f, wdeg = 0.0f, wmoF = 0.0f;
+                bool okTemp = ParseJsonFloat(curPos, "\"temperature_2m\"", temp);
+                ParseJsonFloat(curPos, "\"apparent_temperature\"", feels);
+                ParseJsonFloat(curPos, "\"relative_humidity_2m\"", hum);
+                ParseJsonFloat(curPos, "\"wind_speed_10m\"", wind);
+                ParseJsonFloat(curPos, "\"wind_direction_10m\"", wdeg);
+                ParseJsonFloat(curPos, "\"weather_code\"", wmoF);
+                if (okTemp) {
+                    int wwoCode = 113;
+                    std::wstring desc;
+                    MapWmoToWwoAndDesc(static_cast<int>(std::lround(wmoF)), wwoCode, desc);
+                    wchar_t flBuf[32], hmBuf[32], wsBuf[32];
+                    swprintf_s(flBuf, L"%.0f", feels);
+                    swprintf_s(hmBuf, L"%.0f", hum);
+                    swprintf_s(wsBuf, L"%.0f", wind);
+                    std::lock_guard lock(g_stateMutex);
+                    g_state.weather.hasData = true;
+                    g_state.weather.temperature = temp;
+                    g_state.weather.weatherCode = wwoCode;
+                    g_state.weather.city = cityLabel.empty() ? L"Local Weather" : cityLabel;
+                    g_state.weather.weatherDesc = desc;
+                    g_state.weather.windSpeed = wsBuf;
+                    g_state.weather.windDir = DegToCompass(wdeg);
+                    g_state.weather.humidity = hmBuf;
+                    g_state.weather.feelsLike = flBuf;
+                    g_state.weather.lastUpdated = NowSeconds();
+                    weatherCommitted = true;
+                    g_layoutDirty = true;
                 }
             }
-            const char* countryStr = strstr(wRes.c_str(), "\"country\":");
-            if (countryStr) {
-                const char* valStr = strstr(countryStr, "\"value\":");
-                if (valStr) {
-                    valStr += 8;
-                    while (*valStr == ' ' || *valStr == '\"') valStr++;
-                    const char* end = strchr(valStr, '\"');
-                    if (end) {
-                        std::string countryA(valStr, end - valStr);
-                        int wchars_num = MultiByteToWideChar(CP_UTF8, 0, countryA.c_str(), -1, NULL, 0);
-                        if (wchars_num > 0) {
-                            std::vector<wchar_t> wstr(wchars_num);
-                            MultiByteToWideChar(CP_UTF8, 0, countryA.c_str(), -1, &wstr[0], wchars_num);
-                            std::wstring cW = wstr.data();
-                            if (!cW.empty() && cityLabel.find(cW) == std::wstring::npos) {
-                                cityLabel += L", " + cW;
-                            }
-                        }
-                    }
-                }
-            }
-
-            const char* currentStr = strstr(wRes.c_str(), "\"current_condition\":");
-            if (currentStr) {
-                auto ParseStringField = [&](const char* key, std::wstring& out) {
-                    const char* kStr = strstr(currentStr, key);
-                    if (kStr) {
-                        kStr += strlen(key);
-                        while (*kStr == ' ' || *kStr == '\"' || *kStr == ':') kStr++;
-                        const char* end = strchr(kStr, '\"');
-                        if (end) {
-                            std::string valA(kStr, end - kStr);
-                            int wchars_num = MultiByteToWideChar(CP_UTF8, 0, valA.c_str(), -1, NULL, 0);
-                            if (wchars_num > 0) {
-                                std::vector<wchar_t> wstr(wchars_num);
-                                MultiByteToWideChar(CP_UTF8, 0, valA.c_str(), -1, &wstr[0], wchars_num);
-                                out = wstr.data();
-                            }
-                        }
-                    }
-                };
-
-                const char* tempStr = strstr(currentStr, isFahrenheit ? "\"temp_F\":" : "\"temp_C\":");
-                if (tempStr) {
-                    tempStr += 9;
-                    while (*tempStr == ' ' || *tempStr == '\"') tempStr++;
-                    sscanf(tempStr, "%f", &temp);
-                }
-                const char* codeStr = strstr(currentStr, "\"weatherCode\":");
-                if (codeStr) {
-                    codeStr += 14;
-                    while (*codeStr == ' ' || *codeStr == '\"') codeStr++;
-                    sscanf(codeStr, "%d", &code);
-                }
-
-                const char* descStr = strstr(currentStr, "\"weatherDesc\":");
-                if (descStr) {
-                    const char* valStr = strstr(descStr, "\"value\":");
-                    if (valStr) {
-                        valStr += 8;
-                        while (*valStr == ' ' || *valStr == '\"') valStr++;
-                        const char* end = strchr(valStr, '\"');
-                        if (end) {
-                            std::string valA(valStr, end - valStr);
-                            int wchars_num = MultiByteToWideChar(CP_UTF8, 0, valA.c_str(), -1, NULL, 0);
-                            if (wchars_num > 0) {
-                                std::vector<wchar_t> wstr(wchars_num);
-                                MultiByteToWideChar(CP_UTF8, 0, valA.c_str(), -1, &wstr[0], wchars_num);
-                                desc = wstr.data();
-                                while(!desc.empty() && desc.back() == L' ') desc.pop_back();
-                            }
-                        }
-                    }
-                }
-
-                ParseStringField(isFahrenheit ? "\"windspeedMiles\"" : "\"windspeedKmph\"", windSpeed);
-                ParseStringField("\"winddir16Point\"", windDir);
-                ParseStringField("\"humidity\"", humidity);
-                ParseStringField(isFahrenheit ? "\"FeelsLikeF\"" : "\"FeelsLikeC\"", feelsLike);
-
-                // Treat the response as usable only if a real reading came out
-                // of it. wttr.in answers rate limiting and unknown locations
-                // with a page that contains no current_condition (or an empty
-                // one); committing that regardless is what made the island
-                // display a confident, wrong "0 degrees".
-                // 0 is not a valid WWO weather code, so it doubles as a
-                // "nothing was parsed" sentinel here.
-                weatherCommitted = (code != 0) || !desc.empty();
-
-                std::wstring finalCity = cityOverride.empty() ? cityLabel : cityOverride;
-                if (weatherCommitted) {
-                    Wh_Log(L"Weather parsed success: city=%s, temp=%.1f, feelsLike=%s, humidity=%s%%, desc=%s",
-                           finalCity.c_str(), temp, feelsLike.c_str(), humidity.c_str(), desc.c_str());
-                } else {
-                    Wh_Log(L"Weather: response had no usable reading, keeping previous data.");
-                }
-            } else {
-                Wh_Log(L"Weather: Failed to find \"current_condition\" in response.");
-            }
-
-            if (weatherCommitted) {
-                std::lock_guard lock(g_stateMutex);
-                g_state.weather.hasData = true;
-                g_state.weather.temperature = temp;
-                g_state.weather.weatherCode = code;
-                if (!cityOverride.empty()) g_state.weather.city = cityOverride;
-                else g_state.weather.city = cityLabel;
-                g_state.weather.weatherDesc = desc;
-                g_state.weather.windSpeed = windSpeed;
-                g_state.weather.windDir = windDir;
-                g_state.weather.humidity = humidity;
-                g_state.weather.feelsLike = feelsLike;
-                g_state.weather.lastUpdated = NowSeconds();
-            }
-        } else {
-            Wh_Log(L"Weather: HttpGet returned empty response.");
         }
 
         // Retry soon after a failure instead of leaving the dashboard empty for
@@ -12068,26 +12030,23 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
                 kThemeMenuIdBase + static_cast<UINT>(kCustomThemeIndex), L"Custom Colors");
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(themeMenu), L"Theme");
 
-    // Notchly v2.1 Signature Animated Direct2D Skins submenu
+    // Notchly v2.2 Apple Hardware Finishes submenu
     static constexpr UINT kNotchlySkinMenuBase = 700;
     struct SkinEntry { const wchar_t* id; const wchar_t* label; };
     static constexpr SkinEntry kNotchlySkins[] = {
-        {L"none",   L"Apple Glass (Clean)"},
-        {L"prism",  L"Apple Intelligence (Prism)"},
-        {L"nebula", L"Cosmic Nebula (Starfield)"},
-        {L"aurora", L"Northern Lights (Aurora)"},
-        {L"cyber",  L"Cyberpunk (Neon Grid)"},
-        {L"ember",  L"Molten Ember (Sparks)"},
-        {L"ocean",  L"Liquid Ocean (Waves)"},
+        {L"obsidian",     L"Apple Obsidian"},
+        {L"glass",        L"Liquid Glass (Tahoe)"},
+        {L"intelligence", L"Apple Intelligence Glow"},
+        {L"ambient",      L"Album Ambient Chroma"},
     };
     {
-        std::wstring curSkin = NotchlyStore::GetString(L"Notchly.Skin", L"none");
+        std::wstring curSkin = NotchlyStore::GetString(L"Notchly.Skin", L"obsidian");
         HMENU skinMenu = CreatePopupMenu();
         for (size_t i = 0; i < ARRAYSIZE(kNotchlySkins); ++i) {
             AppendMenuW(skinMenu, MF_STRING | (curSkin == kNotchlySkins[i].id ? MF_CHECKED : 0),
                         kNotchlySkinMenuBase + static_cast<UINT>(i), kNotchlySkins[i].label);
         }
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(skinMenu), L"Notchly Skins");
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(skinMenu), L"Island Finish");
     }
 
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -13770,8 +13729,8 @@ class Renderer {
         const bool cam = state.system.cameraActive && settings.privacyDots && settings.privacyDotsCam;
         if (!mic && !cam) return;
 
-        const float dotR   = 4.0f;
-        const float margin = 16.0f;
+        const float dotR   = 3.0f;
+        const float margin = 12.0f;
         const float dotY   = rect.top + (rect.bottom - rect.top) * 0.5f;
 
         const float x = rect.right - margin - dotR;
@@ -13896,205 +13855,63 @@ class Renderer {
             FillAccentBloom(rect, radius, bloom * settings.accentBloom);
         }
 
-        // Notchly v2.1 Bespoke Procedural Direct2D Animated Skins (6 Signature Skins)
-        D2D1_COLOR_F skinRimColor = D2D1::ColorF(0, 0, 0, 0);
-        bool skinIsPrism = false;
-        if (!settings.notchlySkin.empty() && settings.notchlySkin != L"none") {
-            std::wstring sk = settings.notchlySkin;
-            // Backwards compatibility for legacy v2.0 skin IDs
-            if (sk == L"lava") sk = L"ember";
-            else if (sk == L"water" || sk == L"ice" || sk == L"storm" || sk == L"reactor") sk = L"ocean";
-            else if (sk == L"neonpulse" || sk == L"crimson") sk = L"prism";
-            else if (sk == L"nightsky") sk = L"nebula";
-            else if (sk == L"venom") sk = L"aurora";
+        // Notchly v2.2 Clean Apple Hardware Finishes (Obsidian / Liquid Glass / Apple Intelligence / Album Ambient)
+        std::wstring sk = settings.notchlySkin;
+        if (sk.empty() || sk == L"none") sk = L"obsidian";
+        else if (sk == L"prism") sk = L"intelligence";
+        else if (sk == L"nebula" || sk == L"aurora" || sk == L"cyber" || sk == L"ember" || sk == L"ocean") sk = L"ambient";
 
+        if (sk == L"glass") {
+            // macOS Tahoe Liquid Glass: luminous top-edge frosted bevel & cool subtle glass gradient
             ComPtr<ID2D1Geometry> clipGeom = GetShapeGeometry(rect, radius, settings.notchStyle);
-            ID2D1Layer* skinLayer = clipGeom ? AcquireLayer() : nullptr;
-            const float t = static_cast<float>(NowSeconds());
-            const float rw = std::max(1.0f, rect.right - rect.left);
-            const float rh = std::max(1.0f, rect.bottom - rect.top);
-            const float cx = (rect.left + rect.right) * 0.5f;
-            const float cy = (rect.top + rect.bottom) * 0.5f;
-
-            if (clipGeom && skinLayer) {
+            ID2D1Layer* glLayer = clipGeom ? AcquireLayer() : nullptr;
+            if (clipGeom && glLayer) {
                 target_->PushLayer(
                     D2D1::LayerParameters(rect, clipGeom.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                          D2D1::IdentityMatrix(), settingsOpacity_, nullptr,
-                                          D2D1_LAYER_OPTIONS_NONE),
-                    skinLayer);
-
-                auto drawLinearFill = [&](D2D1_POINT_2F p0, D2D1_POINT_2F p1, D2D1_COLOR_F cA, D2D1_COLOR_F cB) {
-                    D2D1_GRADIENT_STOP st[2] = {{0.0f, cA}, {1.0f, cB}};
-                    ComPtr<ID2D1GradientStopCollection> sc;
-                    ComPtr<ID2D1LinearGradientBrush> lb;
-                    if (SUCCEEDED(target_->CreateGradientStopCollection(st, 2, &sc)) &&
-                        SUCCEEDED(target_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(p0, p1), sc.Get(), &lb))) {
-                        target_->FillRectangle(rect, lb.Get());
-                    }
+                                          D2D1::IdentityMatrix(), settingsOpacity_, nullptr, D2D1_LAYER_OPTIONS_NONE),
+                    glLayer);
+                D2D1_GRADIENT_STOP st[3] = {
+                    {0.00f, D2D1::ColorF(1.00f, 1.00f, 1.00f, 0.16f)},
+                    {0.35f, D2D1::ColorF(0.76f, 0.86f, 1.00f, 0.05f)},
+                    {1.00f, D2D1::ColorF(0.05f, 0.08f, 0.14f, 0.12f)}
                 };
-                auto drawOrb = [&](float ox, float oy, float rx, float ry, D2D1_COLOR_F col) {
-                    D2D1_GRADIENT_STOP st[2] = {{0.0f, col}, {1.0f, D2D1::ColorF(col.r, col.g, col.b, 0.0f)}};
-                    ComPtr<ID2D1GradientStopCollection> sc;
-                    ComPtr<ID2D1RadialGradientBrush> rb;
-                    if (SUCCEEDED(target_->CreateGradientStopCollection(st, 2, &sc)) &&
-                        SUCCEEDED(target_->CreateRadialGradientBrush(
-                            D2D1::RadialGradientBrushProperties(D2D1::Point2F(ox, oy), D2D1::Point2F(0, 0), rx, ry),
-                            sc.Get(), &rb))) {
-                        target_->FillRectangle(rect, rb.Get());
-                    }
-                };
-
-                if (sk == L"prism") {
-                    // Apple Intelligence: sweeping 360-degree iridescent Siri liquid aura
-                    skinIsPrism = true;
-                    drawLinearFill(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.right, rect.bottom),
-                                   D2D1::ColorF(0.06f, 0.05f, 0.14f, 0.72f), D2D1::ColorF(0.03f, 0.04f, 0.09f, 0.78f));
-                    const float a1 = t * 1.35f;
-                    const float a2 = a1 + 2.094f;
-                    const float a3 = a1 + 4.188f;
-                    drawOrb(cx + rw * 0.42f * std::cos(a1), cy + rh * 0.42f * std::sin(a1), rw * 0.50f, rh * 0.90f, D2D1::ColorF(0.98f, 0.34f, 0.68f, 0.44f));
-                    drawOrb(cx + rw * 0.42f * std::cos(a2), cy + rh * 0.42f * std::sin(a2), rw * 0.50f, rh * 0.90f, D2D1::ColorF(0.24f, 0.78f, 1.00f, 0.44f));
-                    drawOrb(cx + rw * 0.42f * std::cos(a3), cy + rh * 0.42f * std::sin(a3), rw * 0.48f, rh * 0.85f, D2D1::ColorF(0.99f, 0.70f, 0.28f, 0.36f));
-                } else if (sk == L"nebula") {
-                    // Cosmic Nebula: rich deep space + drifting violet/cyan clouds + 22 twinkling stars
-                    drawLinearFill(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.right, rect.bottom),
-                                   D2D1::ColorF(0.11f, 0.04f, 0.24f, 0.86f), D2D1::ColorF(0.03f, 0.04f, 0.13f, 0.90f));
-                    drawOrb(rect.left + rw * (0.25f + 0.14f * std::sin(t * 0.55f)), cy, rw * 0.55f, rh * 1.15f, D2D1::ColorF(0.68f, 0.18f, 0.98f, 0.55f));
-                    drawOrb(rect.left + rw * (0.76f + 0.12f * std::cos(t * 0.48f)), cy, rw * 0.50f, rh * 1.05f, D2D1::ColorF(0.14f, 0.64f, 0.98f, 0.44f));
-                    for (int s = 0; s < 22; ++s) {
-                        const float fx = std::fmod(s * 0.6180339f + 0.07f, 1.0f);
-                        const float fy = std::fmod(s * 0.3819660f + 0.13f, 1.0f);
-                        const float twinkle = 0.22f + 0.78f * (0.5f + 0.5f * std::sin(t * (1.8f + (s % 5) * 0.55f) + s * 1.7f));
-                        const float r = (s % 4 == 0) ? 1.8f : 1.15f;
-                        if (ID2D1SolidColorBrush* sb = AcquireBrush(D2D1::ColorF(0.92f, 0.94f, 1.0f, twinkle * 0.88f))) {
-                            target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + fx * rw, rect.top + fy * rh), r, r), sb);
-                        }
-                    }
-                    skinRimColor = D2D1::ColorF(0.74f, 0.40f, 1.00f, 0.85f * settingsOpacity_);
-                } else if (sk == L"aurora") {
-                    // Northern Lights: deep arctic night + 3 flowing sinusoidal aurora curtain ribbons
-                    drawLinearFill(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.left, rect.bottom),
-                                   D2D1::ColorF(0.02f, 0.09f, 0.12f, 0.88f), D2D1::ColorF(0.03f, 0.04f, 0.11f, 0.92f));
-                    const D2D1_COLOR_F cols[3] = {
-                        D2D1::ColorF(0.10f, 0.96f, 0.62f, 0.52f),
-                        D2D1::ColorF(0.12f, 0.82f, 0.98f, 0.44f),
-                        D2D1::ColorF(0.64f, 0.28f, 0.98f, 0.40f)
-                    };
-                    for (int w = 0; w < 3; ++w) {
-                        ComPtr<ID2D1PathGeometry> wave;
-                        ComPtr<ID2D1GeometrySink> sink;
-                        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&wave)) && SUCCEEDED(wave->Open(&sink))) {
-                            const float baseY = rect.top + rh * (0.30f + w * 0.22f);
-                            const float amp = rh * 0.17f;
-                            const float freq = 3.8f + w * 1.1f;
-                            const float speed = 1.25f + w * 0.35f;
-                            sink->BeginFigure(D2D1::Point2F(rect.left, baseY + amp * std::sin(t * speed + w)), D2D1_FIGURE_BEGIN_HOLLOW);
-                            for (int i = 1; i <= 18; ++i) {
-                                const float u = static_cast<float>(i) / 18.0f;
-                                const float px = rect.left + u * rw;
-                                const float py = baseY + amp * std::sin(u * freq + t * speed + w * 1.6f);
-                                sink->AddLine(D2D1::Point2F(px, py));
-                            }
-                            sink->EndFigure(D2D1_FIGURE_END_OPEN);
-                            sink->Close();
-                            if (ID2D1SolidColorBrush* wb = AcquireBrush(cols[w])) {
-                                target_->DrawGeometry(wave.Get(), wb, rh * 0.26f);
-                            }
-                            D2D1_COLOR_F core = cols[w]; core.a = 0.82f;
-                            if (ID2D1SolidColorBrush* cb = AcquireBrush(core)) {
-                                target_->DrawGeometry(wave.Get(), cb, 2.2f);
-                            }
-                        }
-                    }
-                    skinRimColor = D2D1::ColorF(0.18f, 0.95f, 0.72f, 0.82f * settingsOpacity_);
-                } else if (sk == L"cyber") {
-                    // Cyberpunk Neon Grid: synthwave night + animated scrolling neon scanlines + dual neon flares
-                    drawLinearFill(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.right, rect.bottom),
-                                   D2D1::ColorF(0.11f, 0.02f, 0.18f, 0.90f), D2D1::ColorF(0.02f, 0.07f, 0.16f, 0.92f));
-                    drawOrb(rect.left + rw * 0.12f, rect.top + rh * 0.25f, rw * 0.45f, rh * 0.9f, D2D1::ColorF(1.00f, 0.10f, 0.62f, 0.48f));
-                    drawOrb(rect.right - rw * 0.12f, rect.bottom - rh * 0.20f, rw * 0.45f, rh * 0.9f, D2D1::ColorF(0.06f, 0.94f, 1.00f, 0.46f));
-                    // Moving grid lines
-                    if (ID2D1SolidColorBrush* gb = AcquireBrush(D2D1::ColorF(0.12f, 0.94f, 1.00f, 0.17f))) {
-                        const float stepY = 14.0f;
-                        const float offY = std::fmod(t * 16.0f, stepY);
-                        for (float gy = rect.top + offY; gy < rect.bottom; gy += stepY) {
-                            target_->DrawLine(D2D1::Point2F(rect.left, gy), D2D1::Point2F(rect.right, gy), gb, 0.9f);
-                        }
-                        const float stepX = 28.0f;
-                        const float offX = std::fmod(t * 12.0f, stepX);
-                        for (float gx = rect.left + offX; gx < rect.right; gx += stepX) {
-                            target_->DrawLine(D2D1::Point2F(gx, rect.top), D2D1::Point2F(gx, rect.bottom), gb, 0.7f);
-                        }
-                    }
-                    skinRimColor = D2D1::ColorF(0.10f, 0.95f, 1.00f, 0.92f * settingsOpacity_);
-                } else if (sk == L"ember") {
-                    // Molten Ember: obsidian charcoal + glowing magma floor + 18 rising sparks
-                    drawLinearFill(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.left, rect.bottom),
-                                   D2D1::ColorF(0.08f, 0.03f, 0.02f, 0.90f), D2D1::ColorF(0.28f, 0.07f, 0.02f, 0.90f));
-                    drawOrb(cx, rect.bottom + rh * 0.18f, rw * 0.65f, rh * 0.85f, D2D1::ColorF(1.00f, 0.36f, 0.06f, 0.68f));
-                    for (int e = 0; e < 18; ++e) {
-                        const float speed = 0.24f + (e % 5) * 0.07f;
-                        const float life = std::fmod(t * speed + e * 0.193f, 1.0f);
-                        const float px = rect.left + std::fmod(e * 0.371f + 0.05f, 0.92f) * rw + std::sin(t * 2.2f + e) * 6.0f;
-                        const float py = rect.bottom - life * rh;
-                        const float a = std::sin(life * 3.14159f) * 0.95f;
-                        const float r = (1.0f - life * 0.5f) * ((e % 3 == 0) ? 2.4f : 1.5f);
-                        D2D1_COLOR_F col = (e % 2 == 0) ? D2D1::ColorF(1.0f, 0.78f, 0.22f, a) : D2D1::ColorF(1.0f, 0.38f, 0.10f, a);
-                        if (ID2D1SolidColorBrush* eb = AcquireBrush(col)) {
-                            target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(px, py), r, r), eb);
-                        }
-                    }
-                    skinRimColor = D2D1::ColorF(1.00f, 0.46f, 0.12f, 0.88f * settingsOpacity_);
-                } else if (sk == L"ocean") {
-                    // Liquid Ocean: deep abyssal blue + 2 animated sinusoidal liquid wave layers
-                    drawLinearFill(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.left, rect.bottom),
-                                   D2D1::ColorF(0.02f, 0.08f, 0.20f, 0.88f), D2D1::ColorF(0.03f, 0.24f, 0.42f, 0.90f));
-                    for (int layerIdx = 0; layerIdx < 2; ++layerIdx) {
-                        ComPtr<ID2D1PathGeometry> wave;
-                        ComPtr<ID2D1GeometrySink> sink;
-                        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&wave)) && SUCCEEDED(wave->Open(&sink))) {
-                            const float baseY = rect.top + rh * (0.48f + layerIdx * 0.18f);
-                            const float amp = rh * (0.11f + layerIdx * 0.03f);
-                            const float sp = layerIdx == 0 ? 1.5f : -1.1f;
-                            sink->BeginFigure(D2D1::Point2F(rect.left, rect.bottom), D2D1_FIGURE_BEGIN_FILLED);
-                            for (int i = 0; i <= 20; ++i) {
-                                const float u = static_cast<float>(i) / 20.0f;
-                                const float px = rect.left + u * rw;
-                                const float py = baseY + amp * std::sin(u * 5.2f + t * sp + layerIdx * 2.1f);
-                                sink->AddLine(D2D1::Point2F(px, py));
-                            }
-                            sink->AddLine(D2D1::Point2F(rect.right, rect.bottom));
-                            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-                            sink->Close();
-                            D2D1_COLOR_F fillC = (layerIdx == 0) ? D2D1::ColorF(0.06f, 0.56f, 0.90f, 0.36f)
-                                                                 : D2D1::ColorF(0.08f, 0.82f, 0.92f, 0.32f);
-                            if (ID2D1SolidColorBrush* fb = AcquireBrush(fillC)) target_->FillGeometry(wave.Get(), fb);
-                            if (ID2D1SolidColorBrush* cb = AcquireBrush(D2D1::ColorF(0.55f, 0.95f, 1.00f, 0.55f))) {
-                                target_->DrawGeometry(wave.Get(), cb, 1.3f);
-                            }
-                        }
-                    }
-                    skinRimColor = D2D1::ColorF(0.24f, 0.86f, 1.00f, 0.86f * settingsOpacity_);
+                ComPtr<ID2D1GradientStopCollection> sc;
+                ComPtr<ID2D1LinearGradientBrush> lb;
+                if (SUCCEEDED(target_->CreateGradientStopCollection(st, 3, &sc)) &&
+                    SUCCEEDED(target_->CreateLinearGradientBrush(
+                        D2D1::LinearGradientBrushProperties(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.left, rect.bottom)),
+                        sc.Get(), &lb))) {
+                    target_->FillRectangle(rect, lb.Get());
                 }
-
                 target_->PopLayer();
-                g_layoutDirty = true;
             }
-        }
-
-        if (skinIsPrism) {
-            // Apple Intelligence rotating liquid rainbow border around the exact pill/notch silhouette
+            // Luminous frosted rim
+            D2D1_GRADIENT_STOP rst[2] = {
+                {0.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.42f * settingsOpacity_)},
+                {1.0f, D2D1::ColorF(0.68f, 0.80f, 1.0f, 0.16f * settingsOpacity_)}
+            };
+            ComPtr<ID2D1GradientStopCollection> rsc;
+            ComPtr<ID2D1LinearGradientBrush> rlb;
+            if (SUCCEEDED(target_->CreateGradientStopCollection(rst, 2, &rsc)) &&
+                SUCCEEDED(target_->CreateLinearGradientBrush(
+                    D2D1::LinearGradientBrushProperties(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.left, rect.bottom)),
+                    rsc.Get(), &rlb))) {
+                D2D1_RECT_F br = D2D1::RectF(rect.left + 0.7f, rect.top + 0.7f, rect.right - 0.7f, rect.bottom - 0.7f);
+                DrawIslandShape(br, radius, settings.w11Style, settings.notchStyle, rlb.Get(), 1.3f);
+            }
+        } else if (sk == L"intelligence") {
+            // Apple Intelligence Siri Glow: pure obsidian core + ultra-smooth 360-deg liquid rainbow rim
             const float t = static_cast<float>(NowSeconds());
             const float cx = (rect.left + rect.right) * 0.5f;
             const float cy = (rect.top + rect.bottom) * 0.5f;
             const float rx = (rect.right - rect.left) * 0.5f;
             const float ry = (rect.bottom - rect.top) * 0.5f;
-            const float ang = t * 1.4f;
+            const float ang = t * 1.15f;
             D2D1_GRADIENT_STOP stops[4] = {
-                {0.00f, D2D1::ColorF(0.22f, 0.82f, 1.00f, 0.96f * settingsOpacity_)},
-                {0.34f, D2D1::ColorF(0.68f, 0.34f, 1.00f, 0.96f * settingsOpacity_)},
-                {0.68f, D2D1::ColorF(1.00f, 0.34f, 0.64f, 0.96f * settingsOpacity_)},
-                {1.00f, D2D1::ColorF(1.00f, 0.72f, 0.26f, 0.96f * settingsOpacity_)}
+                {0.00f, D2D1::ColorF(0.22f, 0.76f, 1.00f, 0.94f * settingsOpacity_)},
+                {0.34f, D2D1::ColorF(0.56f, 0.42f, 1.00f, 0.94f * settingsOpacity_)},
+                {0.68f, D2D1::ColorF(0.96f, 0.36f, 0.70f, 0.94f * settingsOpacity_)},
+                {1.00f, D2D1::ColorF(0.98f, 0.64f, 0.28f, 0.94f * settingsOpacity_)}
             };
             ComPtr<ID2D1GradientStopCollection> sc;
             ComPtr<ID2D1LinearGradientBrush> lb;
@@ -14104,15 +13921,46 @@ class Renderer {
                         D2D1::Point2F(cx - rx * std::cos(ang), cy - ry * std::sin(ang)),
                         D2D1::Point2F(cx + rx * std::cos(ang), cy + ry * std::sin(ang))),
                     sc.Get(), &lb))) {
-                D2D1_RECT_F borderRect = D2D1::RectF(rect.left + 1.0f, rect.top + 1.0f,
-                                                     rect.right - 1.0f, rect.bottom - 1.0f);
-                DrawIslandShape(borderRect, radius, settings.w11Style, settings.notchStyle, lb.Get(), 2.2f);
+                // Soft inner glow pass + razor sharp core rim
+                D2D1_RECT_F glowRc = D2D1::RectF(rect.left + 1.8f, rect.top + 1.8f, rect.right - 1.8f, rect.bottom - 1.8f);
+                lb->SetOpacity(0.26f);
+                DrawIslandShape(glowRc, std::max(0.0f, radius - 1.2f), settings.w11Style, settings.notchStyle, lb.Get(), 4.5f);
+                lb->SetOpacity(1.0f);
+                D2D1_RECT_F borderRect = D2D1::RectF(rect.left + 0.9f, rect.top + 0.9f, rect.right - 0.9f, rect.bottom - 0.9f);
+                DrawIslandShape(borderRect, radius, settings.w11Style, settings.notchStyle, lb.Get(), 1.85f);
             }
-        } else if (skinRimColor.a > 0.01f) {
-            if (ID2D1SolidColorBrush* rim = AcquireBrush(skinRimColor)) {
-                D2D1_RECT_F borderRect = D2D1::RectF(rect.left + 0.8f, rect.top + 0.8f,
-                                                     rect.right - 0.8f, rect.bottom - 0.8f);
-                DrawIslandShape(borderRect, radius, settings.w11Style, settings.notchStyle, rim, 1.65f);
+            g_layoutDirty = true;
+        } else if (sk == L"ambient") {
+            // Album Ambient Chroma: smooth dynamic glow matching currently playing song / system accent
+            D2D1_COLOR_F ac = (currentAccent_.a > 0.05f) ? currentAccent_ : D2D1::ColorF(0.30f, 0.78f, 0.96f, 1.0f);
+            ComPtr<ID2D1Geometry> clipGeom = GetShapeGeometry(rect, radius, settings.notchStyle);
+            ID2D1Layer* amLayer = clipGeom ? AcquireLayer() : nullptr;
+            if (clipGeom && amLayer) {
+                target_->PushLayer(
+                    D2D1::LayerParameters(rect, clipGeom.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                          D2D1::IdentityMatrix(), settingsOpacity_, nullptr, D2D1_LAYER_OPTIONS_NONE),
+                    amLayer);
+                D2D1_GRADIENT_STOP st[2] = {
+                    {0.0f, D2D1::ColorF(ac.r, ac.g, ac.b, 0.28f)},
+                    {1.0f, D2D1::ColorF(ac.r, ac.g, ac.b, 0.0f)}
+                };
+                ComPtr<ID2D1GradientStopCollection> sc;
+                ComPtr<ID2D1RadialGradientBrush> rb;
+                const float cx = (rect.left + rect.right) * 0.5f;
+                const float rw = (rect.right - rect.left) * 0.70f;
+                const float rh = (rect.bottom - rect.top) * 0.95f;
+                if (SUCCEEDED(target_->CreateGradientStopCollection(st, 2, &sc)) &&
+                    SUCCEEDED(target_->CreateRadialGradientBrush(
+                        D2D1::RadialGradientBrushProperties(D2D1::Point2F(cx, rect.top + rh * 0.2f), D2D1::Point2F(0, 0), rw, rh),
+                        sc.Get(), &rb))) {
+                    target_->FillRectangle(rect, rb.Get());
+                }
+                target_->PopLayer();
+            }
+            D2D1_COLOR_F rimC = ac; rimC.a = 0.62f * settingsOpacity_;
+            if (ID2D1SolidColorBrush* rim = AcquireBrush(rimC)) {
+                D2D1_RECT_F borderRect = D2D1::RectF(rect.left + 0.7f, rect.top + 0.7f, rect.right - 0.7f, rect.bottom - 0.7f);
+                DrawIslandShape(borderRect, radius, settings.w11Style, settings.notchStyle, rim, 1.25f);
             }
         } else if (settings.contourBorderMode != ContourBorderMode::Borderless && settings.contourBorderEnabled) {
             D2D1_COLOR_F borderColor = settings.contourBorderColor;
@@ -14172,75 +14020,73 @@ class Renderer {
 
 
     void DrawControlCenterDashboard(D2D1_RECT_F rect, const Settings& settings, double /*now*/, float scale) {
-        (void)settings;
         const bool isFa = (g_uiLanguage.load(std::memory_order_relaxed) == static_cast<int>(UiLanguage::Persian));
-        const bool wifiOn = NotchlyCC_GetWifiEnabled();
-        const bool btOn = NotchlyCC_GetBluetoothEnabled();
-        const bool nlOn = NotchlyCC_GetNightLightEnabled();
-        const bool peekOn = (settings.autoHideIdleSeconds != 0);
+        const bool audioMuted = NotchlyCC_IsAudioMuted();
+        const int  audioVol   = NotchlyCC_GetAudioVolumePct();
+        const bool micMuted   = NotchlyCC_IsMicMuted();
+        const bool keepAwake  = NotchlyCC_IsKeepAwake();
+        const bool peekOn     = (settings.autoHideIdleSeconds != 0);
 
-        // Apple macOS Sequoia Bento Layout (clean right clearance for pagination dots!)
         const float padL = 20.0f * scale;
         const float padR = 26.0f * scale;
         const float padT = 16.0f * scale;
         const float padB = 16.0f * scale;
-        const float gap = 10.0f * scale;
+        const float gap  = 10.0f * scale;
         const float availW = (rect.right - rect.left) - padL - padR;
         const float availH = (rect.bottom - rect.top) - padT - padB;
-        const float leftW = std::floor(availW * 0.49f);
+        const float leftW  = std::floor(availW * 0.49f);
         const float rightX = rect.left + padL + leftW + gap;
         const float rightW = availW - leftW - gap;
 
         ID2D1SolidColorBrush* whiteIcon = AcquireBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.96f * settingsOpacity_));
-        ID2D1SolidColorBrush* sepBrush = AcquireBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.08f * settingsOpacity_));
+        ID2D1SolidColorBrush* sepBrush  = AcquireBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.08f * settingsOpacity_));
 
-        // Vector icon helpers drawn centered at (cx, cy)
-        auto drawWifiIcon = [&](float cx, float cy) {
-            if (!whiteIcon) return;
-            target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy + 4.5f * scale), 1.4f * scale, 1.4f * scale), whiteIcon);
-            const float radii[2] = {4.8f * scale, 8.2f * scale};
-            for (float r : radii) {
-                ComPtr<ID2D1PathGeometry> arc; ComPtr<ID2D1GeometrySink> sink;
-                if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&arc)) && SUCCEEDED(arc->Open(&sink))) {
-                    const float dx = r * 0.72f, dy = r * 0.68f;
-                    sink->BeginFigure(D2D1::Point2F(cx - dx, cy + 4.5f * scale - dy), D2D1_FIGURE_BEGIN_HOLLOW);
-                    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(cx + dx, cy + 4.5f * scale - dy),
-                                                  D2D1::SizeF(r, r), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-                    sink->EndFigure(D2D1_FIGURE_END_OPEN);
-                    sink->Close();
-                    target_->DrawGeometry(arc.Get(), whiteIcon, 1.55f * scale);
-                }
-            }
-        };
-        auto drawBtIcon = [&](float cx, float cy) {
+        auto drawSpeakerIcon = [&](float cx, float cy, bool muted) {
             if (!whiteIcon) return;
             ComPtr<ID2D1PathGeometry> p; ComPtr<ID2D1GeometrySink> s;
             if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&p)) && SUCCEEDED(p->Open(&s))) {
-                const float h = 6.2f * scale, w = 3.8f * scale;
-                s->BeginFigure(D2D1::Point2F(cx - w * 0.85f, cy - h * 0.45f), D2D1_FIGURE_BEGIN_HOLLOW);
-                s->AddLine(D2D1::Point2F(cx + w, cy + h * 0.48f));
-                s->AddLine(D2D1::Point2F(cx, cy + h));
-                s->AddLine(D2D1::Point2F(cx, cy - h));
-                s->AddLine(D2D1::Point2F(cx + w, cy - h * 0.48f));
-                s->AddLine(D2D1::Point2F(cx - w * 0.85f, cy + h * 0.45f));
-                s->EndFigure(D2D1_FIGURE_END_OPEN);
-                s->Close();
-                target_->DrawGeometry(p.Get(), whiteIcon, 1.45f * scale);
-            }
-        };
-        auto drawMoonIcon = [&](float cx, float cy) {
-            if (!whiteIcon) return;
-            ComPtr<ID2D1PathGeometry> p; ComPtr<ID2D1GeometrySink> s;
-            if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&p)) && SUCCEEDED(p->Open(&s))) {
-                const float r = 5.6f * scale;
-                s->BeginFigure(D2D1::Point2F(cx + 1.5f * scale, cy - r), D2D1_FIGURE_BEGIN_FILLED);
-                s->AddArc(D2D1::ArcSegment(D2D1::Point2F(cx + 1.5f * scale, cy + r),
-                                           D2D1::SizeF(r, r), 0.0f, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_LARGE));
-                s->AddArc(D2D1::ArcSegment(D2D1::Point2F(cx + 1.5f * scale, cy - r),
-                                           D2D1::SizeF(r * 0.78f, r * 0.88f), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+                s->BeginFigure(D2D1::Point2F(cx - 5.5f * scale, cy - 2.2f * scale), D2D1_FIGURE_BEGIN_FILLED);
+                s->AddLine(D2D1::Point2F(cx - 2.5f * scale, cy - 2.2f * scale));
+                s->AddLine(D2D1::Point2F(cx + 1.2f * scale, cy - 5.2f * scale));
+                s->AddLine(D2D1::Point2F(cx + 1.2f * scale, cy + 5.2f * scale));
+                s->AddLine(D2D1::Point2F(cx - 2.5f * scale, cy + 2.2f * scale));
+                s->AddLine(D2D1::Point2F(cx - 5.5f * scale, cy + 2.2f * scale));
                 s->EndFigure(D2D1_FIGURE_END_CLOSED);
                 s->Close();
                 target_->FillGeometry(p.Get(), whiteIcon);
+            }
+            if (muted) {
+                target_->DrawLine(D2D1::Point2F(cx + 3.0f * scale, cy - 2.6f * scale), D2D1::Point2F(cx + 6.8f * scale, cy + 2.6f * scale), whiteIcon, 1.5f * scale);
+                target_->DrawLine(D2D1::Point2F(cx + 6.8f * scale, cy - 2.6f * scale), D2D1::Point2F(cx + 3.0f * scale, cy + 2.6f * scale), whiteIcon, 1.5f * scale);
+            } else {
+                target_->DrawLine(D2D1::Point2F(cx + 3.6f * scale, cy - 2.2f * scale), D2D1::Point2F(cx + 3.6f * scale, cy + 2.2f * scale), whiteIcon, 1.4f * scale);
+                target_->DrawLine(D2D1::Point2F(cx + 6.0f * scale, cy - 4.0f * scale), D2D1::Point2F(cx + 6.0f * scale, cy + 4.0f * scale), whiteIcon, 1.4f * scale);
+            }
+        };
+        auto drawMicIcon = [&](float cx, float cy, bool muted) {
+            if (!whiteIcon) return;
+            target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 2.5f * scale, cy - 5.8f * scale, cx + 2.5f * scale, cy + 1.2f * scale), 2.5f * scale, 2.5f * scale), whiteIcon);
+            ComPtr<ID2D1PathGeometry> arc; ComPtr<ID2D1GeometrySink> s;
+            if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&arc)) && SUCCEEDED(arc->Open(&s))) {
+                s->BeginFigure(D2D1::Point2F(cx - 4.8f * scale, cy - 0.5f * scale), D2D1_FIGURE_BEGIN_HOLLOW);
+                s->AddArc(D2D1::ArcSegment(D2D1::Point2F(cx + 4.8f * scale, cy - 0.5f * scale), D2D1::SizeF(4.8f * scale, 4.8f * scale), 0.0f, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+                s->EndFigure(D2D1_FIGURE_END_OPEN);
+                s->Close();
+                target_->DrawGeometry(arc.Get(), whiteIcon, 1.4f * scale);
+            }
+            target_->DrawLine(D2D1::Point2F(cx, cy + 4.3f * scale), D2D1::Point2F(cx, cy + 6.5f * scale), whiteIcon, 1.4f * scale);
+            if (muted) {
+                target_->DrawLine(D2D1::Point2F(cx - 6.0f * scale, cy - 5.5f * scale), D2D1::Point2F(cx + 6.0f * scale, cy + 5.5f * scale), whiteIcon, 1.65f * scale);
+            }
+        };
+        auto drawAwakeIcon = [&](float cx, float cy) {
+            if (!whiteIcon) return;
+            target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 3.0f * scale, 3.0f * scale), whiteIcon);
+            for (int k = 0; k < 8; ++k) {
+                const float a = k * 0.7854f;
+                target_->DrawLine(D2D1::Point2F(cx + 4.5f * scale * std::cos(a), cy + 4.5f * scale * std::sin(a)),
+                                  D2D1::Point2F(cx + 6.4f * scale * std::cos(a), cy + 6.4f * scale * std::sin(a)),
+                                  whiteIcon, 1.35f * scale);
             }
         };
         auto drawPeekIcon = [&](float cx, float cy) {
@@ -14288,16 +14134,23 @@ class Renderer {
             }
         };
 
-        // ── LEFT BENTO CARD: Connectivity Stack (Wi-Fi / Bluetooth / Night Light) ──
+        // ── LEFT BENTO CARD: 3 REAL IN-PLACE INSTANT DESKTOP CONTROLS ──
         const D2D1_RECT_F connCard = D2D1::RectF(rect.left + padL, rect.top + padT,
                                                  rect.left + padL + leftW, rect.top + padT + availH);
         DrawCard(connCard, 16.0f * scale);
 
-        struct ConnRow { const wchar_t* title; bool on; D2D1_COLOR_F col; int iconId; };
-        const ConnRow rows[3] = {
-            {isFa ? L"\u0648\u0627\u06CC\u200C\u0641\u0627\u06CC" : L"Wi-Fi", wifiOn, D2D1::ColorF(0.14f, 0.54f, 1.00f, 0.96f), 0},
-            {isFa ? L"\u0628\u0644\u0648\u062A\u0648\u062B" : L"Bluetooth", btOn, D2D1::ColorF(0.32f, 0.44f, 1.00f, 0.96f), 1},
-            {isFa ? L"\u0646\u0648\u0631 \u0634\u0628" : L"Night Light", nlOn, D2D1::ColorF(0.96f, 0.62f, 0.14f, 0.96f), 2},
+        std::wstring volSub = audioMuted ? std::wstring(Loc(L"Muted")) : (std::to_wstring(audioVol) + L"%");
+        std::wstring micSub = micMuted ? std::wstring(Loc(L"Muted")) : (isFa ? L"\u0641\u0639\u0627\u0644" : L"Live");
+        std::wstring awSub  = keepAwake ? std::wstring(Loc(L"On")) : std::wstring(Loc(L"Off"));
+
+        struct CtrlRow { const wchar_t* title; std::wstring sub; bool highlight; D2D1_COLOR_F col; int id; };
+        const CtrlRow rows[3] = {
+            {isFa ? L"\u0635\u062F\u0627" : L"Sound", volSub, true,
+             audioMuted ? D2D1::ColorF(0.95f, 0.28f, 0.34f, 0.96f) : D2D1::ColorF(0.14f, 0.56f, 1.00f, 0.96f), 0},
+            {isFa ? L"\u0645\u06CC\u06A9\u0631\u0648\u0641\u0648\u0646" : L"Mic", micSub, true,
+             micMuted ? D2D1::ColorF(0.95f, 0.28f, 0.34f, 0.96f) : D2D1::ColorF(0.18f, 0.80f, 0.48f, 0.96f), 1},
+            {isFa ? L"\u0628\u06CC\u062F\u0627\u0631 \u0628\u0645\u0627\u0646" : L"Stay Awake", awSub, keepAwake,
+             D2D1::ColorF(0.96f, 0.64f, 0.14f, 0.96f), 2},
         };
         const float rowH = availH / 3.0f;
         for (int i = 0; i < 3; ++i) {
@@ -14308,14 +14161,14 @@ class Renderer {
                 target_->DrawLine(D2D1::Point2F(connCard.left + 12.0f * scale, ry),
                                   D2D1::Point2F(connCard.right - 12.0f * scale, ry), sepBrush, 1.0f);
             }
-            D2D1_COLOR_F circleC = rows[i].on ? rows[i].col : D2D1::ColorF(1, 1, 1, 0.14f);
+            D2D1_COLOR_F circleC = rows[i].highlight ? rows[i].col : D2D1::ColorF(1, 1, 1, 0.14f);
             circleC.a *= settingsOpacity_;
             if (ID2D1SolidColorBrush* cb = AcquireBrush(circleC)) {
                 target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(icx, icy), 13.5f * scale, 13.5f * scale), cb);
             }
-            if (rows[i].iconId == 0) drawWifiIcon(icx, icy);
-            else if (rows[i].iconId == 1) drawBtIcon(icx, icy);
-            else drawMoonIcon(icx, icy);
+            if (rows[i].id == 0) drawSpeakerIcon(icx, icy, audioMuted);
+            else if (rows[i].id == 1) drawMicIcon(icx, icy, micMuted);
+            else drawAwakeIcon(icx, icy);
 
             textBrush_->SetOpacity(0.97f);
             if (boldTextFormat_) {
@@ -14327,9 +14180,8 @@ class Renderer {
             }
             mutedBrush_->SetOpacity(0.68f);
             if (smallTextFormat_) {
-                const wchar_t* st = rows[i].on ? Loc(L"On") : Loc(L"Off");
                 smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                target_->DrawTextW(st, static_cast<UINT32>(wcslen(st)), smallTextFormat_.Get(),
+                target_->DrawTextW(rows[i].sub.c_str(), static_cast<UINT32>(rows[i].sub.size()), smallTextFormat_.Get(),
                                    D2D1::RectF(connCard.left + 46.0f * scale, ry + 25.0f * scale, connCard.right - 10.0f * scale, ry + rowH - 4.0f * scale),
                                    mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
@@ -17509,28 +17361,24 @@ class Renderer {
             const D2D1_RECT_F artRect = collapsedArtRect;
 
             float shiftX = 0.0f;
-            if (state.system.micActive || state.system.cameraActive) {
-                shiftX = 22.0f;
+            if ((state.system.micActive && settings.privacyDots && settings.privacyDotsMic) ||
+                (state.system.cameraActive && settings.privacyDots && settings.privacyDotsCam)) {
+                shiftX = 16.0f;
             }
 
-            D2D1_RECT_F waveRect = D2D1::RectF(rect.right - 42.0f - shiftX, cy - 10.0f,
-                                               rect.right - 14.0f - shiftX, cy + 10.0f);
+            D2D1_RECT_F waveRect = D2D1::RectF(rect.right - 36.0f - shiftX, cy - 9.0f,
+                                               rect.right - 12.0f - shiftX, cy + 9.0f);
             if (state.media.playing) {
                 DrawSpectrum(state, waveRect, settings, now);
             } else {
-                const float gap = 2.5f;
-                const float availableW = waveRect.right - waveRect.left;
-                const int count = std::max(1, static_cast<int>((availableW + gap) / (2.0f + gap)));
-                const float barWidth = (availableW - gap * (count - 1)) / count;
-                mutedBrush_->SetOpacity(0.5f);
-                for (int i = 0; i < count; ++i) {
-                    const float dotX = waveRect.left + i * (barWidth + gap) + barWidth * 0.5f;
-                    target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(dotX, cy), 1.2f, 1.2f), mutedBrush_.Get());
-                }
+                // Sleek Apple-style mini pause bars instead of flat grey dots
+                const float midX = (waveRect.left + waveRect.right) * 0.5f + 3.0f;
+                mutedBrush_->SetOpacity(0.55f);
+                target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(midX - 4.0f, cy - 5.0f, midX - 1.5f, cy + 5.0f), 1.2f, 1.2f), mutedBrush_.Get());
+                target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(midX + 1.5f, cy - 5.0f, midX + 4.0f, cy + 5.0f), 1.2f, 1.2f), mutedBrush_.Get());
             }
 
-            // Lyrics between the album art and the visualiser. Fades in as the
-            // pill widens, so there is no pop while the spring is still moving.
+            // Fill the center cleanly: Collapsed Lyrics if active, otherwise crisp song title (zero dead empty void!)
             if (CollapsedLyricsActive(state, settings)) {
                 const float lyricsAlpha =
                     SmoothStep01(((rect.right - rect.left) - 175.0f) / 60.0f);
@@ -17540,6 +17388,18 @@ class Renderer {
                     DrawCollapsedLyrics(state,
                                         D2D1::RectF(textLeft, rect.top + 4.0f, textRight, rect.bottom - 4.0f),
                                         now, lyricsAlpha);
+                }
+            } else if (!state.media.title.empty() && smallTextFormat_) {
+                const float textLeft = artRect.right + 9.0f;
+                const float textRight = waveRect.left - 8.0f;
+                if (textRight - textLeft > 36.0f) {
+                    textBrush_->SetOpacity(state.media.playing ? 0.90f : 0.68f);
+                    smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                    D2D1_RECT_F tRect = D2D1::RectF(textLeft, rect.top + 2.0f, textRight, rect.bottom - 2.0f);
+                    DrawMarqueeText(state.media.title, tRect, smallTextFormat_.Get(), textBrush_.Get(), now, 28.0f, marqueeTitleCache_);
+                    smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                    textBrush_->SetOpacity(1.0f);
                 }
             }
 
@@ -22381,7 +22241,7 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
             break;
         case IslandKind::Idle:
         default:
-            if (settings.autoHideIdleSeconds == -1 && !state.system.micActive && !state.system.cameraActive) {
+            if (settings.autoHideIdleSeconds == -1) {
                 activity.width = 0.0f;
                 activity.height = 0.0f;
             } else {
@@ -22647,7 +22507,18 @@ DWORD WINAPI MouseThreadProc(void*) {
         // is reconciled immediately rather than up to a tick later; the timeout
         // is only a backstop in case a transition is ever missed. This is a timed
         // wait, not a spin, so an idle mouse thread costs nothing.
-        MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 1000, QS_ALLINPUT);
+        if (wanted) {
+            POINT curPt{};
+            HWND hwnd = g_hwnd;
+            if (hwnd && GetCursorPos(&curPt)) {
+                RECT dockRect = GetIslandDockRect();
+                if (PtInRect(&dockRect, curPt)) {
+                    g_autoHiddenParked = false;
+                    PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
+                }
+            }
+        }
+        MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, wanted ? 80 : 1000, QS_ALLINPUT);
     }
 
     if (g_mouseHook) {
@@ -24174,10 +24045,11 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     if (ccp.valid && ccp.y >= padT && ccp.y <= padT + availH) {
                         if (ccp.x >= padL && ccp.x <= padL + leftW) {
                             const int row = std::clamp(static_cast<int>((ccp.y - padT) / (availH / 3.0f)), 0, 2);
-                            if (row == 0) NotchlyCC_ToggleWifi();
-                            else if (row == 1) NotchlyCC_ToggleBluetooth();
-                            else NotchlyCC_ToggleNightLight();
+                            if (row == 0) NotchlyCC_ToggleAudioMute();
+                            else if (row == 1) NotchlyCC_ToggleMicMute();
+                            else NotchlyCC_ToggleKeepAwake();
                             g_layoutDirty = true;
+                            TriggerNudge();
                             return 0;
                         } else if (ccp.x >= rightX && ccp.x <= rightX + rightW) {
                             const int col = (ccp.x < rightX + (rightW - gap) * 0.5f + gap * 0.5f) ? 0 : 1;
@@ -24789,11 +24661,10 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         if (g_autoHiddenParked.load()) {
-            if (g_settings.autoHideIdleSeconds == 0 && !parkedForFullscreen) {
+            if (g_settings.autoHideIdleSeconds == 0 && !parkedForFullscreen && !g_settings.autoHideOnVideo) {
                 g_autoHiddenParked = false;
             } else {
                 previousFrame = std::chrono::steady_clock::now();
-                // Auto-parked, so nothing is animating; same reasoning as above.
                 setHighResTimer(false);
                 if (parkedForFullscreen) {
                     MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 1500, QS_ALLINPUT);
@@ -24806,6 +24677,10 @@ DWORD WINAPI RenderThreadProc(void*) {
                     } else if (g_fullscreenOverrideVisible.load()) {
                         g_autoHiddenParked = false;
                     }
+                } else if (g_settings.autoHideOnVideo && g_settings.autoHideIdleSeconds == 0) {
+                    // Wake periodically (1s) when parked for video watching so switching away restores the island
+                    MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 1000, QS_ALLINPUT);
+                    g_autoHiddenParked = false;
                 } else {
                     MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, INFINITE, QS_ALLINPUT);
                 }
@@ -25087,8 +24962,16 @@ DWORD WINAPI RenderThreadProc(void*) {
                                     (tl.find(L"prime video") != std::wstring::npos) ||
                                     (tl.find(L"disney+") != std::wstring::npos);
                                 if (hasVideoSite) {
-                                    // Hide whenever a video site is foreground & media is playing (or on a YouTube/Anime watch tab)
                                     watching = true;
+                                } else if (snapshot.media.playing &&
+                                           IsBrowserMediaSource(snapshot.media.sourceName + L" " + snapshot.media.sourceAppUserModelId)) {
+                                    // Any active browser video playback while browser is foreground (except pure audio sites)
+                                    const bool isAudioWeb =
+                                        (tl.find(L"spotify") != std::wstring::npos) ||
+                                        (tl.find(L"soundcloud") != std::wstring::npos) ||
+                                        (tl.find(L"apple music") != std::wstring::npos) ||
+                                        (tl.find(L"deezer") != std::wstring::npos);
+                                    if (!isAudioWeb) watching = true;
                                 }
                             }
                         }
@@ -25126,7 +25009,9 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         bool isHidden = false;
         if (!unhideGraceActive) {
-            if (g_settings.autoHideIdleSeconds == -1 && !isTransientAlert && !isHoverExpanded && !hoverUnhides && !pinned) {
+            if (g_settings.autoHideOnVideo && s_videoWatchingCached && !isHoverExpanded && !hoverUnhides && !pinned) {
+                isHidden = true;
+            } else if (g_settings.autoHideIdleSeconds == -1 && !isTransientAlert && !isHoverExpanded && !hoverUnhides && !pinned) {
                 isHidden = true;
             } else if (g_settings.autoHideIdleSeconds > 0) {
                 if (hoverUnhides) {
@@ -25274,7 +25159,7 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         const bool fullscreenSuppressed =
             isFullscreen && !g_fullscreenOverrideVisible.load(std::memory_order_relaxed);
-        if ((isHidden || fullscreenSuppressed) && !privacyActive && !pinned && !isHoverExpanded && !isTransientAlert) {
+        if ((isHidden || fullscreenSuppressed) && !pinned && !isHoverExpanded && !isTransientAlert) {
             primary.width = 0.0f;
             primary.height = 0.0f;
             secondary.reset();
@@ -25652,7 +25537,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // so the shrink still animates before we cut over to OS-hidden.
         const bool wantsAutoHiddenPark =
             !g_manuallyHidden.load() && !pinned && !isHoverExpanded && !isTransientAlert &&
-            !privacyActive && (isHidden || fullscreenSuppressed) &&
+            (isHidden || fullscreenSuppressed) &&
             widthSpring.value < 0.5f && heightSpring.value < 0.5f &&
             std::fabs(widthSpring.velocity) < 0.5f && std::fabs(heightSpring.velocity) < 0.5f;
 

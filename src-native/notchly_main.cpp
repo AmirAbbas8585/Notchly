@@ -172,7 +172,7 @@ void RunUpdateCheck(bool silent) {
     WinHttpCloseHandle(hSess);
 
     std::string tag = ExtractJsonField(body, "tag_name");
-    if (!tag.empty() && IsNewerVersion(tag, "2.1.0")) {
+    if (!tag.empty() && IsNewerVersion(tag, "2.2.0")) {
         std::wstring msg = L"A new version of Notchly (" + NotchlyStore::Utf8ToWide(tag) +
                            L") is available on GitHub!\n\nOpen the release page to download it now?";
         if (MessageBoxW(nullptr, msg.c_str(), L"Notchly Update Available", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
@@ -180,7 +180,7 @@ void RunUpdateCheck(bool silent) {
             ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
     } else if (!silent) {
-        MessageBoxW(nullptr, L"You are running the latest version of Notchly (v2.1.0).",
+        MessageBoxW(nullptr, L"You are running the latest version of Notchly (v2.2.0).",
                     L"Notchly — Up to Date", MB_OK | MB_ICONINFORMATION);
     }
     g_updateInFlight = false;

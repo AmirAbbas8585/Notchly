@@ -2,7 +2,7 @@
 
 <img src="src-tauri/icons/icon.ico" width="84" alt="Notchly Logo" />
 
-# Notchly v2.1
+# Notchly v2.2
 
 **A living, hardware-accelerated Dynamic Island & MacBook Notch for Windows 10 & 11.**
 
@@ -54,19 +54,13 @@ Notchly is built on a pure native **C++ / Direct2D** engine (based on the MIT-li
 - **Rich SMTC Media Player + Per-App Volume Scroll:** Live spinning album art, smooth timeline scrubber, audio spectrum, cross-source switching, and **WASAPI per-app media volume** when scrolling on the collapsed pill.
 - **Live Karaoke Lyrics + Shazam Song ID:** Synchronized LRCLIB lyrics with word glow, Bluetooth sync offset, disk cache, and built-in song recognition (`Ctrl + Alt + R`).
 
-### macOS Bento Control Center & 6 Signature Procedural Skins
-- **macOS Bento Control Center:** Crisp Direct2D vector icons for **Wi-Fi**, **Bluetooth**, **Night Light**, **Auto-Hide Toggle**, **Screenshot (`Win+Shift+S`)**, **Lock (`Win+L`)**, and **Settings Studio**.
-- **6 Signature Animated Direct2D Skins (+ Apple Glass):**
-  - **Apple Intelligence (Prism):** 360° rotating liquid rainbow light border around the pill/notch.
-  - **Cosmic Nebula:** Deep space aurora clouds + 22 twinkling animated starfield particles.
-  - **Northern Lights (Aurora):** 3 layered flowing sinusoidal aurora curtain ribbons.
-  - **Cyberpunk Grid:** Synthwave magenta/cyan flares + animated neon scanline grid.
-  - **Molten Ember:** Glowing volcanic floor + 18 rising animated fire sparks.
-  - **Liquid Ocean:** Layered animated sinusoidal ocean waves with shimmering aqua crests.
+### Desktop Bento Control Center & 4 Clean Apple Finishes
+- **Instant Desktop Control Center (Zero Windows Settings Popups):** Every tile works immediately in-place with crisp Direct2D vector icons — **Sound Mute** (WASAPI), **Mic Mute** (WASAPI), **Stay Awake / Caffeine**, **Auto-Hide Toggle**, **Screenshot (`Win+Shift+S`)**, **Lock (`Win+L`)**, and **Settings Studio**.
+- **4 Clean Apple Hardware Finishes:** **Apple Obsidian**, **Liquid Glass (Tahoe)**, **Apple Intelligence (360° Siri Glow)**, and **Album Ambient Chroma**.
 
-### Productivity, Weather, Privacy & Persian / Shamsi Support
+### Productivity, Open-Meteo Weather, Privacy & Persian / Shamsi Support
 - **Click-to-Switch Shamsi ⇄ Gregorian Calendar:** Left-click directly on the Calendar dashboard anytime to flip between **Solar Hijri (تقویم شمسی)** and **Gregorian** calendars, with full **Persian (`فارسی`)**, **Fingilish**, and **English** UI.
-- **VPN-Safe Weather Dashboard:** Displays exact `City, Country` and lets you pick your real city directly in **Settings Studio → Modules & Weather** (`Auto IP`, `Tehran`, `Mashhad`, `Isfahan`, `Shiraz`, `Tabriz`, `Karaj`, `Ahvaz`) so VPN IPs never show the wrong weather.
+- **Open-Meteo Scientific Weather + Worldwide City Search:** Uses **Open-Meteo (ECMWF/GFS)** with a live search box inside **Notchly Studio → Modules & Weather** to search and pin **any city on Earth** (in English or Persian) with exact latitude/longitude coordinates — immune to VPN IP offsets.
 - **Smart Copy Clipboard Engine:** Auto-detects copied **Gregorian ⇄ Shamsi dates**, **Math equations**, **HEX colors**, and **URLs**.
 - **Hardware Monitor, Game Overlay & Privacy Dots:** Live **CPU, GPU, RAM, Disk, Network**, optional **FPS Game Overlay**, pulsing **green Camera** & **orange Mic** privacy dots, drag-and-drop **File Tray**, **Focus Timer**, and **Quick Lookup** (`Ctrl + Alt + Space`).
 - **Native Direct2D Notchly Studio:** Instant-open 5-tab Win11 dark settings studio with custom sidebar vector icons, live mini-capsule preview, illustrated skin gallery, and GitHub auto-update checker.

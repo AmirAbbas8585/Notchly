@@ -32,10 +32,11 @@ namespace {
 
 constexpr wchar_t kSettingsClass[] = L"Notchly.SettingsStudio.v2";
 constexpr UINT WM_SETTINGS_SELECT_TAB = WM_APP + 0x601;
+constexpr UINT WM_SETTINGS_WEATHER_RESULTS = WM_APP + 0x602;
 
 struct HitItem {
     D2D1_RECT_F rc{};
-    int kind = 0; // 1=tab, 2=toggle, 3=choice, 4=skin, 5=slider, 6=action
+    int kind = 0; // 1=tab, 2=toggle, 3=choice, 4=skin, 5=slider, 6=action, 7=searchBox, 8=searchBtn, 9=cityPick, 10=autoCityBtn
     std::wstring key;
     std::wstring strVal;
     int intVal = 0;
@@ -54,13 +55,10 @@ struct SkinDef {
 };
 
 constexpr SkinDef kSkins[] = {
-    {L"none",   L"Apple Glass",        L"\u0634\u06CC\u0634\u0647 \u0627\u067E\u0644",          L"Clean DWM Acrylic",       L"\u0633\u0627\u062F\u0647 \u0648 \u0634\u06CC\u0634\u0647\u200C\u0627\u06CC", 0x202636, 0x0C0E16},
-    {L"prism",  L"Apple Intelligence", L"\u0647\u0648\u0634 \u0627\u067E\u0644 (Prism)",        L"360\x00B0 Liquid Rainbow", L"\u062D\u0627\u0634\u06CC\u0647 \u0646\u0648\u0631\u0627\u0646\u06CC \u0686\u0631\u062E\u0627\u0646", 0xFA57AD, 0x38C7FF},
-    {L"nebula", L"Cosmic Nebula",      L"\u0633\u062D\u0627\u0628\u06CC \u06A9\u06CC\u0647\u0627\u0646\u06CC", L"Twinkling Starfield", L"\u06A9\u0647\u06A9\u0634\u0627\u0646 \u0648 \u0633\u062A\u0627\u0631\u0647\u200C\u0647\u0627", 0xA82EFA, 0x1D5CF2},
-    {L"aurora", L"Northern Lights",    L"\u0634\u0641\u0642 \u0642\u0637\u0628\u06CC",          L"Flowing Aurora Waves",    L"\u0627\u0645\u0648\u0627\u062C \u0634\u0641\u0642 \u0642\u0637\u0628\u06CC", 0x1AF59E, 0x7A42FA},
-    {L"cyber",  L"Cyberpunk Grid",     L"\u0633\u0627\u06CC\u0628\u0631\u067E\u0627\u0646\u06A9", L"Neon Scanlines",        L"\u0634\u0628\u06A9\u0647 \u0644\u06CC\u0632\u0631\u06CC \u0646\u0626\u0648\u0646", 0xFF1A9E, 0x0FF0FF},
-    {L"ember",  L"Molten Ember",       L"\u0627\u062E\u06AF\u0631 \u0622\u062A\u0634\u06CC\u0646", L"Rising Fire Sparks",   L"\u062C\u0631\u0642\u0647\u200C\u0647\u0627\u06CC \u0628\u0627\u0644\u0627\u0631\u0648\u0646\u062F\u0647", 0xFF5C0F, 0xFFBC2E},
-    {L"ocean",  L"Liquid Ocean",       L"\u0627\u0642\u06CC\u0627\u0646\u0648\u0633 \u0632\u0646\u062F\u0647", L"Layered Sine Waves", L"\u0645\u0648\u062C\u200C\u0647\u0627\u06CC \u0622\u0628\u06CC \u0632\u0646\u062F\u0647", 0x0E8CFA, 0x14E8E0},
+    {L"obsidian",     L"Apple Obsidian",     L"\u0627\u0628\u0633\u06CC\u062F\u06CC\u0646 \u0627\u067E\u0644",   L"Pure matte dark pill",     L"\u0645\u0634\u06A9\u06CC \u0645\u0627\u062A \u0648 \u062A\u0645\u06CC\u0632 \u0627\u067E\u0644", 0x161922, 0x090A0F},
+    {L"glass",        L"Liquid Glass",       L"\u0634\u06CC\u0634\u0647 \u0645\u0627\u06CC\u0639 (Tahoe)",      L"Frosted Acrylic bevel",    L"\u0634\u06CC\u0634\u0647 \u0645\u0627\u062A \u0628\u0627 \u0644\u0628\u0647 \u0646\u0648\u0631\u0627\u0646\u06CC", 0x3A4A66, 0x141B2B},
+    {L"intelligence", L"Apple Intelligence", L"\u0647\u0648\u0634 \u0627\u067E\u0644 (Siri Glow)",              L"360\x00B0 rotating border", L"\u062D\u0627\u0634\u06CC\u0647 \u0631\u0646\u06AF\u06CC\u0646\u200C\u06A9\u0645\u0627\u0646\u06CC \u0686\u0631\u062E\u0627\u0646", 0x3B234A, 0x12263A},
+    {L"ambient",      L"Album Ambient",      L"\u0647\u0645\u0631\u0646\u06AF \u06A9\u0627\u0648\u0631 \u0622\u0647\u0646\u06AF", L"Dynamic album-art aura", L"\u062A\u0627\u0628\u0634 \u0632\u0646\u062F\u0647 \u0645\u062A\u0646\u0627\u0633\u0628 \u0628\u0627 \u0622\u0647\u0646\u06AF", 0x1A3448, 0x101420},
 };
 
 std::atomic<bool> g_settingsOpen{false};
@@ -74,6 +72,14 @@ float g_maxScrollY = 0.0f;
 POINT g_mousePt{-1, -1};
 int g_draggingSliderIdx = -1;
 std::vector<HitItem> g_hits;
+
+// Live Weather City Search state
+std::wstring g_cityQuery;
+bool g_citySearchFocused = false;
+bool g_citySearching = false;
+std::mutex g_cityResMtx;
+std::vector<WeatherCityResult> g_cityResults;
+std::wstring g_cityStatusMsg;
 
 ComPtr<ID2D1Factory> g_sD2d;
 ComPtr<IDWriteFactory> g_sDwrite;
@@ -151,71 +157,64 @@ void DrawSidebarIcon(int tabIdx, float cx, float cy, ID2D1SolidColorBrush* br) {
 }
 
 void DrawSkinPreviewArt(const std::wstring& id, D2D1_RECT_F sr, float cornerR) {
-    const float w = sr.right - sr.left;
-    const float h = sr.bottom - sr.top;
-    if (id == L"prism") {
+    if (id == L"intelligence" || id == L"prism") {
         D2D1_GRADIENT_STOP st[4] = {
-            {0.0f, RgbF(0x38C7FF, 0.92f)}, {0.33f, RgbF(0xA855F7, 0.92f)},
-            {0.66f, RgbF(0xFF4F9A, 0.92f)}, {1.0f, RgbF(0xFFB347, 0.92f)}
+            {0.0f, RgbF(0x38C7FF, 0.94f)}, {0.33f, RgbF(0x8F6BFF, 0.94f)},
+            {0.66f, RgbF(0xF55CB2, 0.94f)}, {1.0f, RgbF(0xFAA347, 0.94f)}
         };
         ComPtr<ID2D1GradientStopCollection> sc;
         ComPtr<ID2D1LinearGradientBrush> lb;
         g_sRt->CreateGradientStopCollection(st, 4, &sc);
         g_sRt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(D2D1::Point2F(sr.left, sr.top), D2D1::Point2F(sr.right, sr.bottom)), sc.Get(), &lb);
-        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(sr.left + 1.5f, sr.top + 1.5f, sr.right - 1.5f, sr.bottom - 1.5f), cornerR, cornerR), lb.Get(), 2.4f);
-    } else if (id == L"nebula") {
-        ComPtr<ID2D1SolidColorBrush> stBr;
-        g_sRt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.72f), &stBr);
-        const float pts[9][2] = {{0.14f,0.22f},{0.28f,0.74f},{0.42f,0.18f},{0.58f,0.80f},{0.74f,0.26f},{0.86f,0.68f},{0.22f,0.48f},{0.80f,0.44f},{0.64f,0.34f}};
-        for (int i = 0; i < 9; ++i) {
-            float r = (i % 3 == 0) ? 1.8f : 1.1f;
-            g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(sr.left + pts[i][0] * w, sr.top + pts[i][1] * h), r, r), stBr.Get());
-        }
-    } else if (id == L"aurora") {
-        ComPtr<ID2D1SolidColorBrush> wb;
-        g_sRt->CreateSolidColorBrush(RgbF(0x2BF5A8, 0.62f), &wb);
-        ComPtr<ID2D1PathGeometry> pg; ComPtr<ID2D1GeometrySink> sink;
-        if (SUCCEEDED(g_sD2d->CreatePathGeometry(&pg)) && SUCCEEDED(pg->Open(&sink))) {
-            sink->BeginFigure(D2D1::Point2F(sr.left + 8, sr.top + h * 0.65f), D2D1_FIGURE_BEGIN_HOLLOW);
-            sink->AddBezier(D2D1::BezierSegment(D2D1::Point2F(sr.left + w * 0.35f, sr.top + h * 0.15f),
-                                                D2D1::Point2F(sr.left + w * 0.65f, sr.top + h * 0.90f),
-                                                D2D1::Point2F(sr.right - 8, sr.top + h * 0.30f)));
-            sink->EndFigure(D2D1_FIGURE_END_OPEN);
-            sink->Close();
-            g_sRt->DrawGeometry(pg.Get(), wb.Get(), 3.2f);
-        }
-    } else if (id == L"cyber") {
-        ComPtr<ID2D1SolidColorBrush> gb;
-        g_sRt->CreateSolidColorBrush(RgbF(0x14F5FF, 0.25f), &gb);
-        for (int i = 1; i <= 3; ++i) {
-            float gy = sr.top + h * (i * 0.25f);
-            g_sRt->DrawLine(D2D1::Point2F(sr.left + 6, gy), D2D1::Point2F(sr.right - 6, gy), gb.Get(), 0.9f);
-        }
-        for (int i = 1; i <= 4; ++i) {
-            float gx = sr.left + w * (i * 0.20f);
-            g_sRt->DrawLine(D2D1::Point2F(gx, sr.top + 6), D2D1::Point2F(gx, sr.bottom - 6), gb.Get(), 0.8f);
-        }
-    } else if (id == L"ember") {
-        ComPtr<ID2D1SolidColorBrush> sp;
-        g_sRt->CreateSolidColorBrush(RgbF(0xFFD04A, 0.85f), &sp);
-        const float pts[8][2] = {{0.18f,0.75f},{0.32f,0.42f},{0.48f,0.70f},{0.62f,0.28f},{0.76f,0.62f},{0.84f,0.34f},{0.25f,0.24f},{0.54f,0.48f}};
-        for (int i = 0; i < 8; ++i) {
-            g_sRt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(sr.left + pts[i][0] * w, sr.top + pts[i][1] * h), (i%2)?1.5f:2.2f, (i%2)?1.5f:2.2f), sp.Get());
-        }
-    } else if (id == L"ocean") {
-        ComPtr<ID2D1SolidColorBrush> wb;
-        g_sRt->CreateSolidColorBrush(RgbF(0x5AEFFF, 0.55f), &wb);
-        ComPtr<ID2D1PathGeometry> pg; ComPtr<ID2D1GeometrySink> sink;
-        if (SUCCEEDED(g_sD2d->CreatePathGeometry(&pg)) && SUCCEEDED(pg->Open(&sink))) {
-            sink->BeginFigure(D2D1::Point2F(sr.left + 8, sr.top + h * 0.68f), D2D1_FIGURE_BEGIN_HOLLOW);
-            sink->AddBezier(D2D1::BezierSegment(D2D1::Point2F(sr.left + w * 0.30f, sr.top + h * 0.45f),
-                                                D2D1::Point2F(sr.left + w * 0.70f, sr.top + h * 0.88f),
-                                                D2D1::Point2F(sr.right - 8, sr.top + h * 0.56f)));
-            sink->EndFigure(D2D1_FIGURE_END_OPEN);
-            sink->Close();
-            g_sRt->DrawGeometry(pg.Get(), wb.Get(), 2.2f);
-        }
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(sr.left + 1.5f, sr.top + 1.5f, sr.right - 1.5f, sr.bottom - 1.5f), cornerR, cornerR), lb.Get(), 2.2f);
+    } else if (id == L"glass") {
+        D2D1_GRADIENT_STOP st[2] = {{0.0f, D2D1::ColorF(1, 1, 1, 0.36f)}, {1.0f, D2D1::ColorF(0.65f, 0.80f, 1.0f, 0.12f)}};
+        ComPtr<ID2D1GradientStopCollection> sc;
+        ComPtr<ID2D1LinearGradientBrush> lb;
+        g_sRt->CreateGradientStopCollection(st, 2, &sc);
+        g_sRt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(D2D1::Point2F(sr.left, sr.top), D2D1::Point2F(sr.left, sr.bottom)), sc.Get(), &lb);
+        g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(sr.left + 1.2f, sr.top + 1.2f, sr.right - 1.2f, sr.bottom - 1.2f), cornerR, cornerR), lb.Get(), 1.5f);
+    } else if (id == L"ambient") {
+        D2D1_GRADIENT_STOP st[2] = {{0.0f, RgbF(0x4CC9F0, 0.34f)}, {1.0f, RgbF(0x4CC9F0, 0.0f)}};
+        ComPtr<ID2D1GradientStopCollection> sc;
+        ComPtr<ID2D1RadialGradientBrush> rb;
+        g_sRt->CreateGradientStopCollection(st, 2, &sc);
+        g_sRt->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(D2D1::Point2F((sr.left + sr.right) * 0.5f, sr.top + 12.0f), D2D1::Point2F(0, 0), (sr.right - sr.left) * 0.6f, (sr.bottom - sr.top) * 0.9f), sc.Get(), &rb);
+        g_sRt->FillRoundedRectangle(D2D1::RoundedRect(sr, cornerR, cornerR), rb.Get());
     }
+}
+
+void TriggerWeatherCitySearch(HWND hwnd) {
+    std::wstring q = g_cityQuery;
+    while (!q.empty() && iswspace(q.front())) q.erase(q.begin());
+    while (!q.empty() && iswspace(q.back())) q.pop_back();
+    if (q.size() < 2) {
+        std::lock_guard<std::mutex> lock(g_cityResMtx);
+        g_cityResults.clear();
+        g_cityStatusMsg = IsPersianUi() ? L"\u062D\u062F\u0627\u0642\u0644 \u06F2 \u062D\u0631\u0641 \u062A\u0627\u06CC\u067E \u06A9\u0646\u06CC\u062F" : L"Type at least 2 characters";
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return;
+    }
+    g_citySearching = true;
+    {
+        std::lock_guard<std::mutex> lock(g_cityResMtx);
+        g_cityStatusMsg = IsPersianUi() ? L"\u062F\u0631 \u062D\u0627\u0644 \u062C\u0633\u062A\u062C\u0648..." : L"Searching Open-Meteo...";
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+    std::thread([hwnd, q]() {
+        auto res = NotchlyWeather_SearchCities(q);
+        {
+            std::lock_guard<std::mutex> lock(g_cityResMtx);
+            g_cityResults = std::move(res);
+            g_citySearching = false;
+            if (g_cityResults.empty()) {
+                g_cityStatusMsg = IsPersianUi() ? L"\u0634\u0647\u0631\u06CC \u067E\u06CC\u062F\u0627 \u0646\u0634\u062F" : L"No matching cities found";
+            } else {
+                g_cityStatusMsg.clear();
+            }
+        }
+        if (IsWindow(hwnd)) PostMessageW(hwnd, WM_SETTINGS_WEATHER_RESULTS, 0, 0);
+    }).detach();
 }
 
 void DrawSettingsUi(HWND hwnd) {
@@ -291,7 +290,7 @@ void DrawSettingsUi(HWND hwnd) {
         g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(25, 33, 45, 41), 4, 4), bPillDark.Get());
 
         std::wstring brand = L"Notchly";
-        std::wstring ver = L"Studio v2.1  •  Direct2D";
+        std::wstring ver = L"Studio v2.2  •  Direct2D";
         g_sRt->DrawTextW(brand.c_str(), (UINT32)brand.size(), g_fBrand.Get(),
                          D2D1::RectF(62, 18, sideW - 12, 42), bText.Get());
         g_sRt->DrawTextW(ver.c_str(), (UINT32)ver.size(), g_fSmall.Get(),
@@ -514,17 +513,19 @@ void DrawSettingsUi(HWND hwnd) {
                    Tr(L"Rest as a minimal edge bar until hovered", L"\u062F\u0631 \u062D\u0627\u0644\u062A \u0639\u0627\u062F\u06CC \u06CC\u06A9 \u0646\u0648\u0627\u0631 \u0628\u0627\u0631\u06CC\u06A9 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647 \u0628\u0627\u0634\u062F"),
                    L"Appearance.StripMode");
     }
-    // === TAB 1: Themes & 6 Bespoke Illustrated Skins ===
+    // === TAB 1: Themes & 4 Clean Apple Hardware Finishes ===
     else if (g_activeTab == 1) {
-        drawHeader(Tr(L"Signature Animated Skins", L"\u0627\u0633\u06A9\u06CC\u0646\u200C\u0647\u0627\u06CC \u0645\u062A\u062D\u0631\u06A9 \u0648\u06CC\u0698\u0647"),
-                   Tr(L"6 distinct procedural Direct2D visual shaders — starfields, aurora curtains, rotating Prism & sparks.",
-                      L"\u06F6 \u0627\u0633\u06A9\u06CC\u0646 \u06A9\u0627\u0645\u0644\u0627\u064B \u0645\u062A\u0641\u0627\u0648\u062A \u0628\u0627 \u0627\u0641\u06A9\u062A\u200C\u0647\u0627\u06CC \u0632\u0646\u062F\u0647 Direct2D (\u0633\u062A\u0627\u0631\u0647\u060C \u0634\u0641\u0642 \u0642\u0637\u0628\u06CC\u060C \u0647\u0648\u0634 \u0627\u067E\u0644 \u0648 \u062C\u0631\u0642\u0647)."));
+        drawHeader(Tr(L"Island Finishes & Palettes", L"\u0638\u0627\u0647\u0631 \u0648 \u0641\u06CC\u0646\u06CC\u0634\u200C\u0647\u0627\u06CC \u0627\u06CC\u0644\u0646\u062F"),
+                   Tr(L"4 clean, refined Apple-grade finishes — zero clutter, pure hardware polish.",
+                      L"\u06F4 \u0641\u06CC\u0646\u06CC\u0634 \u062A\u0645\u06CC\u0632 \u0648 \u0644\u0648\u06A9\u0633 \u0634\u0628\u06CC\u0647 \u0627\u067E\u0644 \u0628\u062F\u0648\u0646 \u0634\u0644\u0648\u063A\u200C\u06A9\u0627\u0631\u06CC."));
 
-        std::wstring curSkin = NotchlyStore::GetString(L"Notchly.Skin", L"none");
+        std::wstring curSkin = NotchlyStore::GetString(L"Notchly.Skin", L"obsidian");
+        if (curSkin == L"none") curSkin = L"obsidian";
+        if (curSkin == L"prism") curSkin = L"intelligence";
         const int cols = 2;
         const float gap = 12.0f;
         const float cardW = (cW - gap * (cols - 1)) / cols;
-        const float cardH = 82.0f;
+        const float cardH = 84.0f;
         for (int i = 0; i < (int)ARRAYSIZE(kSkins); ++i) {
             int r = i / cols, c = i % cols;
             float sx = cLeft + c * (cardW + gap);
@@ -533,8 +534,8 @@ void DrawSettingsUi(HWND hwnd) {
             bool sel = (curSkin == kSkins[i].id);
 
             D2D1_GRADIENT_STOP st[2] = {
-                {0.0f, RgbF(kSkins[i].c1, sel ? 0.42f : 0.24f)},
-                {1.0f, RgbF(kSkins[i].c2, sel ? 0.36f : 0.18f)}
+                {0.0f, RgbF(kSkins[i].c1, sel ? 0.52f : 0.34f)},
+                {1.0f, RgbF(kSkins[i].c2, sel ? 0.48f : 0.28f)}
             };
             ComPtr<ID2D1GradientStopCollection> sc;
             ComPtr<ID2D1LinearGradientBrush> gb;
@@ -544,7 +545,7 @@ void DrawSettingsUi(HWND hwnd) {
             DrawSkinPreviewArt(kSkins[i].id, sr, 14.0f);
             if (sel) {
                 g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(sr, 14, 14), bAccent.Get(), 2.0f);
-            } else if (std::wstring(kSkins[i].id) != L"prism") {
+            } else if (std::wstring(kSkins[i].id) != L"intelligence") {
                 g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(sr, 14, 14), bBorder.Get(), 0.9f);
             }
 
@@ -559,7 +560,7 @@ void DrawSettingsUi(HWND hwnd) {
         int rows = ((int)ARRAYSIZE(kSkins) + cols - 1) / cols;
         y += rows * (cardH + gap) + 10.0f;
 
-        drawChoices(Tr(L"Base Color Palette (used when Skin = Apple Glass)", L"\u067E\u0627\u0644\u062A \u0631\u0646\u06AF \u067E\u0627\u06CC\u0647"), L"Themes.ThemePreset", {
+        drawChoices(Tr(L"Base Color Palette", L"\u067E\u0627\u0644\u062A \u0631\u0646\u06AF \u067E\u0627\u06CC\u0647"), L"Themes.ThemePreset", {
             {L"obsidian", L"Obsidian"},
             {L"graphite", L"Graphite"},
             {L"midnight", L"Midnight"},
@@ -573,23 +574,85 @@ void DrawSettingsUi(HWND hwnd) {
                    Tr(L"Floating ambient shadow beneath the pill", L"\u0633\u0627\u06CC\u0647 \u0634\u0646\u0627\u0648\u0631 \u0632\u06CC\u0631 \u06A9\u067E\u0633\u0648\u0644"),
                    L"Themes.DropShadow");
     }
-    // === TAB 2: Modules & Weather City Picker ===
+    // === TAB 2: Modules & Worldwide Open-Meteo Live Weather Search ===
     else if (g_activeTab == 2) {
-        drawHeader(Tr(L"Modules & Weather Location", L"\u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627 \u0648 \u0634\u0647\u0631 \u0622\u0628\u200C\u0648\u0647\u0648\u0627"),
-                   Tr(L"Pick your real weather city (overrides VPN IP) and toggle Island dashboards.",
-                      L"\u0634\u0647\u0631 \u0648\u0627\u0642\u0639\u06CC \u062E\u0648\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F (\u062D\u062A\u06CC \u0628\u0627 VPN \u062F\u0642\u06CC\u0642 \u0627\u0633\u062A) \u0648 \u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627 \u0631\u0627 \u06A9\u0646\u062A\u0631\u0644 \u06A9\u0646\u06CC\u062F."));
-        drawChoices(Tr(L"Weather City (Overrides VPN IP Instantly)", L"\u0634\u0647\u0631 \u0622\u0628\u200C\u0648\u0647\u0648\u0627 (\u062F\u0642\u06CC\u0642 \u062D\u062A\u06CC \u0628\u0627 VPN)"), L"Modules.WeatherCity", {
-            {L"",        Tr(L"Auto (IP)", L"\u062E\u0648\u062F\u06A9\u0627\u0631 (IP)")},
-            {L"Tehran",  Tr(L"Tehran",    L"\u062A\u0647\u0631\u0627\u0646")},
-            {L"Mashhad", Tr(L"Mashhad",   L"\u0645\u0634\u0647\u062F")},
-            {L"Isfahan", Tr(L"Isfahan",   L"\u0627\u0635\u0641\u0647\u0627\u0646")},
-            {L"Shiraz",  Tr(L"Shiraz",    L"\u0634\u06CC\u0631\u0627\u0632")},
-            {L"Tabriz",  Tr(L"Tabriz",    L"\u062A\u0628\u0631\u06CC\u0632")},
-            {L"Karaj",   Tr(L"Karaj",     L"\u06A9\u0631\u062C")},
-            {L"Ahvaz",   Tr(L"Ahvaz",     L"\u0627\u0647\u0648\u0627\u0632")}
-        }, 4);
-        drawToggle(Tr(L"macOS Bento Control Center", L"\u062A\u0628 Control Center \u0645\u06A9"),
-                   Tr(L"Quick Wi-Fi, Bluetooth, Night Light, Auto-Hide, Snip, Lock & Studio", L"\u062F\u0633\u062A\u0631\u0633\u06CC \u0633\u0631\u06CC\u0639 \u0648\u0627\u06CC\u200C\u0641\u0627\u06CC\u060C \u0628\u0644\u0648\u062A\u0648\u062B\u060C \u0646\u0648\u0631 \u0634\u0628\u060C \u0627\u062A\u0648\u0647\u0627\u06CC\u062F \u0648 \u0627\u0633\u06A9\u0631\u06CC\u0646\u200C\u0634\u0627\u062A"),
+        drawHeader(Tr(L"Modules & Open-Meteo Weather", L"\u0645\u0627\u0698\u0648\u0644\u200C\u0647\u0627 \u0648 \u062C\u0633\u062A\u062C\u0648\u06CC \u0634\u0647\u0631 \u0622\u0628\u200C\u0648\u0647\u0648\u0627"),
+                   Tr(L"Powered by Open-Meteo (ECMWF/GFS). Search ANY city worldwide in English or Persian.",
+                      L"\u0628\u0627 \u0645\u0648\u062A\u0648\u0631 \u062F\u0642\u06CC\u0642 Open-Meteo — \u0647\u0631 \u0634\u0647\u0631\u06CC \u062F\u0631 \u062C\u0647\u0627\u0646 \u0631\u0627 \u0628\u0647 \u0641\u0627\u0631\u0633\u06CC \u06CC\u0627 \u0627\u0646\u06AF\u0644\u06CC\u0633\u06CC \u0633\u0631\u0686 \u06A9\u0646\u06CC\u062F."));
+
+        // Live Weather City Search Card
+        {
+            std::vector<WeatherCityResult> resultsCopy;
+            std::wstring statusCopy;
+            {
+                std::lock_guard<std::mutex> lock(g_cityResMtx);
+                resultsCopy = g_cityResults;
+                statusCopy = g_cityStatusMsg;
+            }
+            const float resRowH = 34.0f;
+            const float extraH = !resultsCopy.empty() ? (resultsCopy.size() * (resRowH + 6.0f) + 8.0f)
+                                                      : (!statusCopy.empty() ? 28.0f : 0.0f);
+            const float cardH = 92.0f + extraH;
+            D2D1_RECT_F card = D2D1::RectF(cLeft, y, cRight, y + cardH);
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(card, 13, 13), bCard.Get());
+            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(card, 13, 13), bBorder.Get(), 0.9f);
+
+            std::wstring curCity = NotchlyStore::GetString(L"Modules.WeatherCity", L"");
+            std::wstring hdr = std::wstring(Tr(L"Weather Location: ", L"\u0634\u0647\u0631 \u0641\u0639\u0644\u06CC: ")) +
+                               (curCity.empty() ? std::wstring(Tr(L"Auto (IP)", L"\u062E\u0648\u062F\u06A9\u0627\u0631 (IP)")) : curCity);
+            g_sRt->DrawTextW(hdr.c_str(), (UINT32)hdr.size(), g_fBody.Get(),
+                             D2D1::RectF(cLeft + 16, y + 12, cRight - 16, y + 34), bText.Get());
+
+            // Search input box + Search button + Auto button
+            const float boxTop = y + 40.0f;
+            const float boxBot = boxTop + 36.0f;
+            const float autoBtnW = 82.0f;
+            const float searchBtnW = 86.0f;
+            D2D1_RECT_F inputRc = D2D1::RectF(cLeft + 16, boxTop, cRight - 16 - autoBtnW - searchBtnW - 16, boxBot);
+            D2D1_RECT_F searchBtn = D2D1::RectF(inputRc.right + 8, boxTop, inputRc.right + 8 + searchBtnW, boxBot);
+            D2D1_RECT_F autoBtn = D2D1::RectF(searchBtn.right + 8, boxTop, cRight - 16, boxBot);
+
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(inputRc, 9, 9), bPillDark.Get());
+            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(inputRc, 9, 9), g_citySearchFocused ? bAccent.Get() : bBorder.Get(), g_citySearchFocused ? 1.5f : 1.0f);
+            std::wstring displayInput = g_cityQuery.empty()
+                ? std::wstring(Tr(L"Click & type any city (e.g. Rasht, Tehran, Tokyo)...", L"\u06A9\u0644\u06CC\u06A9 \u06A9\u0631\u062F\u0647 \u0648 \u0646\u0627\u0645 \u0634\u0647\u0631 \u0631\u0627 \u062A\u0627\u06CC\u067E \u06A9\u0646\u06CC\u062F (\u0645\u062B\u0644 \u0631\u0634\u062A\u060C \u062A\u0647\u0631\u0627\u0646)..."))
+                : (g_cityQuery + (g_citySearchFocused ? L"|" : L""));
+            g_sRt->DrawTextW(displayInput.c_str(), (UINT32)displayInput.size(), g_fBody.Get(),
+                             D2D1::RectF(inputRc.left + 12, inputRc.top + 8, inputRc.right - 8, inputRc.bottom - 6),
+                             g_cityQuery.empty() ? bMuted.Get() : bText.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            g_hits.push_back({inputRc, 7, L"", L"", 0, 0, 0});
+
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(searchBtn, 9, 9), ptIn(searchBtn) ? bAccent.Get() : bAccentSoft.Get());
+            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(searchBtn, 9, 9), bAccent.Get(), 1.1f);
+            const wchar_t* sLbl = Tr(L"Search", L"\u062C\u0633\u062A\u062C\u0648");
+            g_sRt->DrawTextW(sLbl, (UINT32)wcslen(sLbl), g_fCenter.Get(), searchBtn, bText.Get());
+            g_hits.push_back({searchBtn, 8, L"", L"", 0, 0, 0});
+
+            g_sRt->FillRoundedRectangle(D2D1::RoundedRect(autoBtn, 9, 9), ptIn(autoBtn) ? bCardHover.Get() : bTrack.Get());
+            g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(autoBtn, 9, 9), bBorder.Get(), 0.9f);
+            const wchar_t* aLbl = Tr(L"Auto IP", L"\u062E\u0648\u062F\u06A9\u0627\u0631");
+            g_sRt->DrawTextW(aLbl, (UINT32)wcslen(aLbl), g_fCenter.Get(), autoBtn, bMuted.Get());
+            g_hits.push_back({autoBtn, 10, L"", L"", 0, 0, 0});
+
+            float ry = boxBot + 10.0f;
+            if (!statusCopy.empty() && resultsCopy.empty()) {
+                g_sRt->DrawTextW(statusCopy.c_str(), (UINT32)statusCopy.size(), g_fSmall.Get(),
+                                 D2D1::RectF(cLeft + 18, ry, cRight - 18, ry + 20), bMuted.Get());
+            }
+            for (int i = 0; i < (int)resultsCopy.size(); ++i) {
+                D2D1_RECT_F rrc = D2D1::RectF(cLeft + 16, ry, cRight - 16, ry + resRowH);
+                g_sRt->FillRoundedRectangle(D2D1::RoundedRect(rrc, 8, 8), ptIn(rrc) ? bAccentSoft.Get() : bTrack.Get());
+                if (ptIn(rrc)) g_sRt->DrawRoundedRectangle(D2D1::RoundedRect(rrc, 8, 8), bAccent.Get(), 1.0f);
+                g_sRt->DrawTextW(resultsCopy[i].displayLabel.c_str(), (UINT32)resultsCopy[i].displayLabel.size(), g_fBody.Get(),
+                                 D2D1::RectF(rrc.left + 12, rrc.top + 7, rrc.right - 12, rrc.bottom - 5), bText.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                g_hits.push_back({rrc, 9, L"", resultsCopy[i].displayLabel, i, 0, 0});
+                ry += resRowH + 6.0f;
+            }
+            y += cardH + 10.0f;
+        }
+
+        drawToggle(Tr(L"Desktop Control Center (Instant Actions)", L"\u062A\u0628 Control Center (\u06A9\u0646\u062A\u0631\u0644\u200C\u0647\u0627\u06CC \u0641\u0648\u0631\u06CC)"),
+                   Tr(L"In-place Sound Mute, Mic Mute, Stay Awake, Auto-Hide, Snip, Lock & Studio", L"\u0642\u0637\u0639/\u0648\u0635\u0644 \u0635\u062F\u0627 \u0648 \u0645\u06CC\u06A9\u0631\u0648\u0641\u0648\u0646\u060C \u0628\u06CC\u062F\u0627\u0631 \u0645\u0627\u0646\u062F\u0646\u060C \u0627\u062A\u0648\u0647\u0627\u06CC\u062F \u0648 \u0627\u0633\u06A9\u0631\u06CC\u0646\u200C\u0634\u0627\u062A"),
                    L"Notchly.ControlCenterModule");
         drawToggle(Tr(L"Per-App Media Volume Scroll", L"\u06A9\u0646\u062A\u0631\u0644 \u0648\u0644\u0648\u0645 \u0627\u062E\u062A\u0635\u0627\u0635\u06CC \u0622\u0647\u0646\u06AF \u0628\u0627 \u0627\u0633\u06A9\u0631\u0648\u0644"),
                    Tr(L"Scrolling on the media pill adjusts only the playing app (WASAPI), not whole Windows", L"\u0627\u0633\u06A9\u0631\u0648\u0644 \u0631\u0648\u06CC \u0645\u0648\u0632\u06CC\u06A9 \u0641\u0642\u0637 \u0635\u062F\u0627\u06CC \u0647\u0645\u0627\u0646 \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u06A9\u0645 \u0648 \u0632\u06CC\u0627\u062F \u0645\u06CC\u200C\u06A9\u0646\u062F"),
@@ -637,8 +700,8 @@ void DrawSettingsUi(HWND hwnd) {
     // === TAB 4: System & Updates ===
     else if (g_activeTab == 4) {
         drawHeader(Tr(L"System, Updates & About", L"\u0633\u06CC\u0633\u062A\u0645\u060C \u0622\u067E\u062F\u06CC\u062A \u0648 \u062F\u0631\u0628\u0627\u0631\u0647"),
-                   Tr(L"Notchly v2.1.0 — Pure Native C++ / Direct2D Engine (MIT License).",
-                      L"Notchly v2.1.0 — \u0645\u0648\u062A\u0648\u0631 \u0646\u06CC\u062A\u06CC\u0648 C++ / Direct2D (\u0644\u0627\u06CC\u0633\u0646\u0633 MIT)."));
+                   Tr(L"Notchly v2.2.0 — Pure Native C++ / Direct2D Engine (MIT License).",
+                      L"Notchly v2.2.0 — \u0645\u0648\u062A\u0648\u0631 \u0646\u06CC\u062A\u06CC\u0648 C++ / Direct2D (\u0644\u0627\u06CC\u0633\u0646\u0633 MIT)."));
         drawToggle(Tr(L"Launch at Windows Startup", L"\u0627\u062C\u0631\u0627\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u0628\u0627 \u0648\u06CC\u0646\u062F\u0648\u0632"),
                    Tr(L"Start Notchly automatically whenever you sign in", L"\u0627\u062C\u0631\u0627\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u067E\u0633 \u0627\u0632 \u0631\u0648\u0634\u0646 \u0634\u062F\u0646 \u0633\u06CC\u0633\u062A\u0645"),
                    L"Notchly.LaunchAtStartup", true);
@@ -737,6 +800,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+            bool clickedSearchBox = false;
             for (int i = (int)g_hits.size() - 1; i >= 0; --i) {
                 const auto& h = g_hits[i];
                 if (x >= h.rc.left && x <= h.rc.right && y >= h.rc.top && y <= h.rc.bottom) {
@@ -770,13 +834,79 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         else if (h.key == L"open_notes") NotchlyNotes_OpenQuickAddDialog(hwnd);
                         else if (h.key == L"open_folder") ShellExecuteW(hwnd, L"open", NotchlyStore::GetStorageDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                         else if (h.key == L"open_github") ShellExecuteW(hwnd, L"open", L"https://github.com/AmirAbbas8585/Notchly", nullptr, nullptr, SW_SHOWNORMAL);
+                    } else if (h.kind == 7) {
+                        clickedSearchBox = true;
+                        g_citySearchFocused = true;
+                    } else if (h.kind == 8) {
+                        clickedSearchBox = true;
+                        TriggerWeatherCitySearch(hwnd);
+                    } else if (h.kind == 9) {
+                        std::lock_guard<std::mutex> lock(g_cityResMtx);
+                        if (h.intVal >= 0 && h.intVal < (int)g_cityResults.size()) {
+                            const auto& c = g_cityResults[h.intVal];
+                            std::wstring label = c.name;
+                            if (!c.country.empty()) label += L", " + c.country;
+                            wchar_t latB[32], lonB[32];
+                            swprintf_s(latB, L"%.4f", c.lat);
+                            swprintf_s(lonB, L"%.4f", c.lon);
+                            NotchlyStore::SetString(L"Modules.WeatherCity", label);
+                            NotchlyStore::SetString(L"Modules.WeatherLat", latB);
+                            NotchlyStore::SetString(L"Modules.WeatherLon", lonB);
+                            NotchlyStore::SaveSettings();
+                            g_cityResults.clear();
+                            g_cityQuery.clear();
+                            g_cityStatusMsg.clear();
+                            NotchlyApp_ApplyAllSettings();
+                        }
+                    } else if (h.kind == 10) {
+                        NotchlyStore::SetString(L"Modules.WeatherCity", L"");
+                        NotchlyStore::SetString(L"Modules.WeatherLat", L"");
+                        NotchlyStore::SetString(L"Modules.WeatherLon", L"");
+                        NotchlyStore::SaveSettings();
+                        {
+                            std::lock_guard<std::mutex> lock(g_cityResMtx);
+                            g_cityResults.clear();
+                            g_cityStatusMsg.clear();
+                        }
+                        NotchlyApp_ApplyAllSettings();
                     }
-                    InvalidateRect(hwnd, nullptr, FALSE);
                     break;
                 }
             }
+            if (!clickedSearchBox) g_citySearchFocused = false;
+            InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
+        case WM_CHAR: {
+            if (g_activeTab == 2 && g_citySearchFocused) {
+                wchar_t ch = (wchar_t)wp;
+                if (ch == L'\r') {
+                    TriggerWeatherCitySearch(hwnd);
+                } else if (ch == L'\b') {
+                    if (!g_cityQuery.empty()) g_cityQuery.pop_back();
+                } else if (ch == 22) { // Ctrl+V paste
+                    if (OpenClipboard(hwnd)) {
+                        if (HANDLE hData = GetClipboardData(CF_UNICODETEXT)) {
+                            if (const wchar_t* txt = static_cast<const wchar_t*>(GlobalLock(hData))) {
+                                for (const wchar_t* p = txt; *p && g_cityQuery.size() < 48; ++p) {
+                                    if (*p >= 32) g_cityQuery.push_back(*p);
+                                }
+                                GlobalUnlock(hData);
+                            }
+                        }
+                        CloseClipboard();
+                    }
+                } else if (ch >= 32 && g_cityQuery.size() < 48) {
+                    g_cityQuery.push_back(ch);
+                }
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            break;
+        }
+        case WM_SETTINGS_WEATHER_RESULTS:
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(wp);
             g_scrollY = std::clamp(g_scrollY - (delta > 0 ? 48.0f : -48.0f), 0.0f, g_maxScrollY);
