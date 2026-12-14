@@ -3,7 +3,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const island = $('#island'), glow = $('#glow'), stackEl = $('#stack'), stackList = $('#stack-list'), stackHead = $('#stack-head');
+const island = $('#island'), glow = $('#glow'), stackEl = $('#stack'), stackList = $('#stack-list');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ------------------------------------------------------------ icons
@@ -63,67 +63,8 @@ const shelfBadge = document.createElement('i'); shelfBadge.className = 'badge qu
 const gearBadge = document.createElement('i'); gearBadge.className = 'badge dot'; gearBadge.dataset.tipKey = 'tip_update_ready'; $('#t-gear').appendChild(gearBadge);
 
 // ------------------------------------------------------------ i18n & custom tooltips
-const I18N = {
-  en: {
-    tip_notifs: 'Notifications', tip_shelf: 'File Shelf', tip_clips: 'Clipboard History',
-    tip_notes: 'Quick Notes (Ctrl+Alt+N)', tip_screenshot: 'Screenshot', tip_settings: 'Settings',
-    tip_back_track: 'Switch to Music', tip_play: 'Play / Pause', tip_play_on: 'Pause', tip_play_off: 'Play', tip_prev: 'Previous Track',
-    tip_next: 'Next Track', tip_menu: 'Tools Menu', tip_calendar: 'Switch Calendar',
-    tip_all_files: 'Show all held files', tip_mute: 'Click to mute / unmute',
-    tip_keep: 'Save', tip_cancel: 'Cancel', tip_update_ready: 'Update ready',
-    'ui.clearAll': 'Clear all', 'ui.noNotifs': 'No notifications', 'ui.dismiss': 'Dismiss',
-    'ui.unknownTitle': 'Unknown title', 'ui.updateApp': 'Update', 'ui.updateReadyTitle': 'Version {v} is ready',
-    'ui.updateReadyBody': 'Click to install now',
-    'ui.updatedTitle': 'Notchly updated to {v}', 'ui.updatedBody': 'Ready to use',
-    'ui.connected': 'Connected', 'ui.disconnected': 'Disconnected',
-    'ui.charging': 'Charging', 'ui.onBattery': 'On battery',
-    'ui.lowBattery': 'Low battery', 'ui.lowBatteryBody': '{p}% left — plug in charger',
-    'ui.holding': 'Holding', 'ui.holdingMany': 'Holding {n} files', 'ui.dragOut': 'Drag out from here',
-    'ui.cantHold': "Can't hold that", 'ui.onlyFiles': 'Only files and pictures',
-    'ui.nothingPlaying': 'Nothing playing',
-  },
-  fa: {
-    tip_notifs: 'اعلان‌ها', tip_shelf: 'قفسه فایل', tip_clips: 'تاریخچه کلیپ‌بورد',
-    tip_notes: 'یادداشت سریع (Ctrl+Alt+N)', tip_screenshot: 'اسکرین‌شات', tip_settings: 'تنظیمات',
-    tip_back_track: 'حالت موزیک', tip_play: 'پخش / توقف', tip_play_on: 'توقف', tip_play_off: 'پخش', tip_prev: 'آهنگ قبلی',
-    tip_next: 'آهنگ بعدی', tip_menu: 'منوی ابزارها', tip_calendar: 'تغییر تقویم',
-    tip_all_files: 'نمایش همه فایل‌ها', tip_mute: 'کلیک برای قطع / وصل صدا',
-    tip_keep: 'ذخیره', tip_cancel: 'لغو', tip_update_ready: 'آپدیت آماده است',
-    'ui.clearAll': 'پاک کردن همه', 'ui.noNotifs': 'اعلانی نیست', 'ui.dismiss': 'بستن',
-    'ui.unknownTitle': 'عنوان نامشخص', 'ui.updateApp': 'آپدیت', 'ui.updateReadyTitle': 'نسخه {v} آماده است',
-    'ui.updateReadyBody': 'برای نصب کلیک کنید',
-    'ui.updatedTitle': 'ناچلی به نسخه {v} آپدیت شد', 'ui.updatedBody': 'آماده استفاده است',
-    'ui.connected': 'متصل شد', 'ui.disconnected': 'قطع شد',
-    'ui.charging': 'در حال شارژ', 'ui.onBattery': 'روی باتری',
-    'ui.lowBattery': 'باتری کم است', 'ui.lowBatteryBody': '{p}٪ باقی مانده — شارژر را وصل کنید',
-    'ui.holding': 'نگه‌داری شد', 'ui.holdingMany': '{n} فایل نگه داشته شد', 'ui.dragOut': 'از اینجا بکشید بیرون',
-    'ui.cantHold': 'امکان‌پذیر نیست', 'ui.onlyFiles': 'فقط فایل و تصویر',
-    'ui.nothingPlaying': 'آهنگی در حال پخش نیست',
-  },
-  fingilish: {
-    tip_notifs: 'Notifications', tip_shelf: 'File Shelf', tip_clips: 'Clipboard',
-    tip_notes: 'Quick Notes', tip_screenshot: 'Screenshot', tip_settings: 'Settings',
-    tip_back_track: 'Music Mode', tip_play: 'Play / Pause', tip_play_on: 'Pause', tip_play_off: 'Play', tip_prev: 'Ahang Ghabli',
-    tip_next: 'Ahang Badi', tip_menu: 'Menu Abzar', tip_calendar: 'Taghir Taghvim',
-    tip_all_files: 'Hame File-ha', tip_mute: 'Mute / Unmute',
-    tip_keep: 'Save', tip_cancel: 'Cancel', tip_update_ready: 'Update Amade',
-    'ui.clearAll': 'Clear All', 'ui.noNotifs': 'Elani nist', 'ui.dismiss': 'Bastan',
-    'ui.unknownTitle': 'Bedune Esm', 'ui.updateApp': 'Update', 'ui.updateReadyTitle': 'Version {v} amade ast',
-    'ui.updateReadyBody': 'Baraye install click konid',
-    'ui.updatedTitle': 'Notchly be {v} update shod', 'ui.updatedBody': 'Amade estefade',
-    'ui.connected': 'Connect shod', 'ui.disconnected': 'Disconnect shod',
-    'ui.charging': 'Dar hal Charge', 'ui.onBattery': 'Rooye Battery',
-    'ui.lowBattery': 'Battery kam ast', 'ui.lowBatteryBody': '{p}% mande — charger bezanid',
-    'ui.holding': 'Negah dashte shod', 'ui.holdingMany': '{n} file negah dashte shod', 'ui.dragOut': 'Az inja bekeshi birun',
-    'ui.cantHold': 'Nemitavan negah dasht', 'ui.onlyFiles': 'Faghat file va aks',
-    'ui.nothingPlaying': 'Ahangi play nemishe',
-  },
-};
 function T(k, vars) {
-  const lang = st.lang || 'en';
-  let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || '';
-  if (vars) for (const [vk, vv] of Object.entries(vars)) s = s.replace(`{${vk}}`, vv);
-  return s;
+  return window.notchlyT ? window.notchlyT(st.lang || 'en', k, vars) : k;
 }
 function applyLang() {
   const lang = st.lang || 'en';
@@ -132,6 +73,8 @@ function applyLang() {
   const playTipKey = st.media.playing ? 'tip_play_on' : 'tip_play_off';
   if ($('#b-play')) $('#b-play').dataset.tipKey = playTipKey;
   if ($('#t-play')) $('#t-play').dataset.tipKey = playTipKey;
+  if ($('#drop-lbl')) $('#drop-lbl').textContent = T('ui.dropToHold');
+  if (!st.media.active && $('#m-title')) $('#m-title').textContent = T('ui.nothingPlaying');
   $$('[data-tip-key]').forEach((el) => {
     const t = T(el.dataset.tipKey);
     if (t) el.dataset.tip = t;
@@ -190,21 +133,20 @@ const st = {
   menuMode: false,
   // settings
   lang: 'en', style: 'iphone', smartMode: true, iconOrder: DEFAULT_ICON_ORDER, setTab: 'general',
-  autoHide: true, hideVideo: true, calendar: 'gregorian', deviceAlerts: true, shelfOn: true, visuals: true,
+  autoHide: true, hideVideo: true, keepMusicVisible: false, scale: 1, calendar: 'gregorian', deviceAlerts: true, shelfOn: true, visuals: true,
   covered: false, full: false, tucked: false, peekSince: 0, revealUntil: 0, fgTitle: '',
   typing: false, holdUntil: 0,
-  parked: false, keys: false,
-  face: 'eyes', settings: {}, notes: [], ctx: {}, lastUser: '',
+  face: 'eyes', settings: {}, notes: [], ctx: {},
   skin: 'black', musicTheme: 'sky',
   smartCopy: true, hudAct: null, muteClipUntil: 0, react: true,
 };
 // the window takes the mouse only while the cursor is on the island (or a text field is open)
 let mouseSent = null;
 function syncMouse(force) {
-  const want = st.hover || (st.typing && !st.parked) || st.dragOut;
+  const want = st.hover || st.typing || st.dragOut;
   if (force || want !== mouseSent) { mouseSent = want; window.qazi.setInteractive(want); }
 }
-setInterval(() => syncMouse(true), 500);
+setInterval(() => { if (mouseSent) syncMouse(true); }, 1500);
 const views = Object.fromEntries($$('.view').map((v) => [v.dataset.view, v]));
 let cur = 'idle';
 
@@ -232,7 +174,8 @@ function updateTuck() {
   const now = Date.now();
   const want = !st.force && (st.full || (st.autoHide && st.covered));
   if (want && st.tucked && st.peekSince && now - st.peekSince > 220) { st.revealUntil = now + 1400; st.peekSince = 0; }
-  const reveal = st.notif || now < st.volUntil || now < st.hudUntil || dragging() || st.dragOut || st.scrubbing || st.hover || st.typing || (st.shelfOn && st.shelf.length && !st.full) || st.stackOpen || now < st.revealUntil || now < st.holdUntil || (!st.tucked && now - st.leftAt < 900);
+  const musicKeep = st.keepMusicVisible && musicOn() && st.media.playing && !st.menuMode && !st.full;
+  const reveal = musicKeep || st.notif || now < st.volUntil || now < st.hudUntil || dragging() || st.dragOut || st.scrubbing || st.hover || st.typing || (st.shelfOn && st.shelf.length && !st.full) || st.stackOpen || now < st.revealUntil || now < st.holdUntil || (!st.tucked && now - st.leftAt < 900);
   const tucked = !!(want && !reveal);
   island.classList.toggle('full', st.full);
   if (tucked !== st.tucked) {
@@ -307,11 +250,14 @@ let lastDown = 0, lostClicks = 0;
 document.addEventListener('pointerdown', () => { lastDown = performance.now(); }, true);
 window.qazi.onPress(({ x, y }) => {
   const at = performance.now();
+  const viewAtPress = cur;
+  const initialEl = document.elementFromPoint(x, y);
   setTimeout(() => {
-    if (Math.abs(lastDown - at) < 700 || st.dragOut) return;
+    if (Math.abs(lastDown - at) < 350 || st.dragOut || cur !== viewAtPress) return;
     const el = document.elementFromPoint(x, y);
-    window.qazi.lostClick(`#${++lostClicks} at ${Math.round(x)},${Math.round(y)} on ${el ? el.tagName + '#' + el.id : 'nothing'} view=${cur}`);
-    const target = el && el.closest('button, .row, [data-view="notif"], [data-view="vol"], [data-view="hud"], .hf, #side, #t-date, input');
+    if (!el || el !== initialEl) return;
+    window.qazi.lostClick(`#${++lostClicks} at ${Math.round(x)},${Math.round(y)} on ${el.tagName + '#' + el.id} view=${cur}`);
+    const target = el.closest('button, .row, [data-view="notif"], [data-view="vol"], [data-view="hud"], .hf, #side, #t-date, input');
     if (target) { if (target.tagName === 'INPUT') target.focus(); else target.click(); }
   }, 260);
 });
@@ -474,25 +420,25 @@ function updateBadge() {       // the count lives on the bell inside the menu on
 }
 const rel = (ts) => {
   const m = Math.floor((Date.now() - ts) / 60000);
-  return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd';
+  return m < 1 ? T('ui.now') : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd';
 };
 function renderFiles() {
-  $('#stack-clear').textContent = 'Clear shelf';
+  $('#stack-clear').textContent = T('ui.clearShelf');
   $('#stack-clear').classList.toggle('hidden', !st.shelf.length);
   if (!st.shelf.length) {
-    const e = document.createElement('div'); e.className = 'row empty wide'; e.textContent = 'Drop files on the pill to hold them';
+    const e = document.createElement('div'); e.className = 'row empty wide'; e.textContent = T('ui.emptyShelf');
     stackList.appendChild(e); return;
   }
   st.shelf.forEach((f, i) => {
     const row = document.createElement('div'); row.className = 'row file'; row.style.setProperty('--i', Math.min(i, 6));
-    row.draggable = true; row.dataset.tip = 'Drag to move file · Click to open folder';
+    row.draggable = true; row.dataset.tip = T('ui.dragOrOpen');
     const ic = document.createElement('div'); ic.className = 'ic plain';
     if (f.icon) ic.style.backgroundImage = `url(data:image/png;base64,${f.icon})`; else ic.innerHTML = svg('file');
     const box = document.createElement('span'); box.className = 'mqbox'; box.dir = 'auto';
     const mq = document.createElement('span'); mq.className = 'mq';
     const b = document.createElement('b'); b.textContent = f.name; mq.appendChild(b);
     box.appendChild(mq);
-    const x = document.createElement('button'); x.className = 'x show'; x.dataset.tip = 'Remove from shelf'; x.innerHTML = svg('close');
+    const x = document.createElement('button'); x.className = 'x show'; x.dataset.tip = T('ui.removeShelf'); x.innerHTML = svg('close');
     row.append(ic, box, x);
     row.addEventListener('mouseenter', () => startMarquee(box));
     row.addEventListener('mouseleave', () => stopMarquee(box));
@@ -504,16 +450,16 @@ function renderFiles() {
 }
 function renderClips() {
   const loose = st.clips.filter((c) => !c.pinned).length;
-  $('#stack-clear').textContent = 'Clear history';
+  $('#stack-clear').textContent = T('ui.clearHistory');
   $('#stack-clear').classList.toggle('hidden', !loose);
   if (!st.clips.length) {
-    const e = document.createElement('div'); e.className = 'row empty wide'; e.textContent = 'Whatever you copy shows up here';
+    const e = document.createElement('div'); e.className = 'row empty wide'; e.textContent = T('ui.emptyClips');
     stackList.appendChild(e); return;
   }
   st.clips.forEach((c, i) => {
     const row = document.createElement('div'); row.className = 'row clip' + (c.pinned ? ' pinned' : ''); row.style.setProperty('--i', Math.min(i, 6));
-    row.dataset.tip = 'Click to copy';
-    const pin = document.createElement('button'); pin.className = 'pin'; pin.dataset.tip = c.pinned ? 'Unpin' : 'Pin on top'; pin.innerHTML = svg(c.pinned ? 'pinned' : 'pin');
+    row.dataset.tip = T('ui.clickToCopy');
+    const pin = document.createElement('button'); pin.className = 'pin'; pin.dataset.tip = c.pinned ? T('ui.unpin') : T('ui.pin'); pin.innerHTML = svg(c.pinned ? 'pinned' : 'pin');
     const box = document.createElement('span'); box.className = 'mqbox'; box.dir = 'auto';
     const mq = document.createElement('span'); mq.className = 'mq'; mq.textContent = c.preview + (c.len > c.preview.length + 20 ? '…' : '');
     box.appendChild(mq);
@@ -524,12 +470,12 @@ function renderClips() {
       box.classList.add('dim'); tm.innerHTML = '';
       row.append(pin, im, box, tm, x);
     } else {
-      tm.textContent = c.len > 999 ? Math.round(c.len / 1000) + 'k' : c.len; tm.dataset.tip = c.len + ' chars';
+      tm.textContent = c.len > 999 ? Math.round(c.len / 1000) + 'k' : c.len; tm.dataset.tip = T('ui.chars', { n: c.len });
       row.append(pin, box, tm, x);
     }
     row.addEventListener('mouseenter', () => startMarquee(box));
     row.addEventListener('mouseleave', () => stopMarquee(box));
-    row.addEventListener('click', () => { window.qazi.clipCopy(c.id); flash('Copied — paste with Ctrl+V'); });
+    row.addEventListener('click', () => { window.qazi.clipCopy(c.id); flash(T('ui.copiedPaste')); });
     pin.addEventListener('click', (e) => { e.stopPropagation(); window.qazi.clipPin(c.id); });
     x.addEventListener('click', (e) => { e.stopPropagation(); window.qazi.clipRemove(c.id); });
     stackList.appendChild(row);
@@ -544,7 +490,6 @@ window.qazi.clipsGet().then(setClips);
 
 function renderStack() {
   stackList.textContent = '';
-  if (stackHead.dataset.kind) { stackHead.textContent = ''; stackHead.dataset.kind = ''; stackHead.classList.remove('on'); }
   if (st.stackKind === 'files') { renderFiles(); return; }
   if (st.stackKind === 'clips') { renderClips(); return; }
   if (st.stackKind === 'notes') { renderNotes(); return; }
@@ -639,12 +584,12 @@ function setShelf(list) {
   const box = $('#hd-files'); box.textContent = '';
   st.shelf.slice(-5).forEach((f) => {
     const el = document.createElement('div'); el.className = 'hf'; el.draggable = true;
-    el.dataset.tip = f.name + ' — drag out or click to open folder';
+    el.dataset.tip = T('ui.dragShelfTip', { name: f.name });
     const ic = document.createElement('span'); ic.className = 'ic';
     if (f.icon) ic.style.backgroundImage = `url(data:image/png;base64,${f.icon})`; else ic.innerHTML = svg('file');
     el.appendChild(ic);
     if (n === 1) { const nm = document.createElement('span'); nm.className = 'nm'; nm.dir = 'auto'; nm.textContent = f.name; el.appendChild(nm); }
-    const rm = document.createElement('button'); rm.className = 'rm'; rm.dataset.tip = 'Remove from shelf'; rm.innerHTML = svg('close');
+    const rm = document.createElement('button'); rm.className = 'rm'; rm.dataset.tip = T('ui.removeShelf'); rm.innerHTML = svg('close');
     el.appendChild(rm);
     el.addEventListener('dragstart', (e) => { e.preventDefault(); window.qazi.shelfDrag([f.path]); });
     el.addEventListener('click', () => window.qazi.shelfReveal(f.path));
@@ -678,7 +623,7 @@ document.addEventListener('drop', async (e) => {
   if (!files.length && plain && !uriList.trim() && !/<img/i.test(html)) {
     // a piece of text dragged onto the pill becomes a note
     setNotes(await window.qazi.noteSave(null, plain.slice(0, 5000), 0)); bump();
-    showHud('jot', 'Noted', plain.replace(/\s+/g, ' '), 1900);
+    showHud('jot', T('ui.noted'), plain.replace(/\s+/g, ' '), 1900);
     return;
   }
   const found = await window.qazi.pathsFor(files);
@@ -694,8 +639,8 @@ document.addEventListener('drop', async (e) => {
   for (const u of urls.slice(0, 5)) list = await window.qazi.shelfAddUrl(u);
   setShelf(list); bump();
   const added = list.length - before;
-  if (added > 0) showHud('tray', added === 1 ? 'Holding' : 'Holding ' + added + ' files', added === 1 ? list[list.length - 1].name : 'drag them out from here', 1900);
-  else showHud('tray', "Can't hold that", 'only files and pictures', 2000, 'faded');
+  if (added > 0) showHud('tray', added === 1 ? T('ui.holding') : T('ui.holdingMany', { n: added }), added === 1 ? list[list.length - 1].name : T('ui.dragOut'), 1900);
+  else showHud('tray', T('ui.cantHold'), T('ui.onlyFiles'), 2000, 'faded');
 });
 // While a file is on its way out, the pill and the list stay exactly as they are.
 window.qazi.onShelfDragging((on) => {
@@ -923,8 +868,10 @@ island.addEventListener('wheel', (e) => {
     if (st.volAppMode && st.media.app) {
       window.qazi.setAppVolume(st.media.app, (st.appVol ?? 100) / 100).then((ok) => {
         if (!ok) {
+          // Do NOT copy appVol onto master st.vol (prevents sudden master volume blast!)
           st.volAppMode = false;
-          st.vol = st.appVol ?? st.vol;
+          st.vol = clamp(st.vol - steps, 0, 100);
+          st.volLocalAt = Date.now();
           window.qazi.setVolume(st.vol / 100);
           paintVol();
         }
@@ -1608,21 +1555,11 @@ $$('[data-act]').forEach((b) => b.addEventListener('click', async () => {
 }));
 
 // ------------------------------------------------------------ one line of typing on the pill
-// ask() turns the pill into a text field and resolves with what was typed (null = cancelled).
-// With keep:true the field stays open after Enter, for a follow-up question.
-// With stay:true (the password steps) clicking another window does not cancel: the field waits on the pill,
-// the keyboard goes back to that window, and a click on the field picks it up again.
-let askDone = null, askKeep = false, askAt = 0, askStay = false;
+let askDone = null, askKeep = false, askAt = 0;
 const inText = $('#in-text');
-function setParked(on) {
-  st.parked = on;
-  island.classList.toggle('parked', on);
-  syncMouse(); render();
-}
 function closeTyping(restore) {
   if (!st.typing) return;
   st.typing = false; inText.blur();
-  if (st.parked) setParked(false);
   window.qazi.setTyping(false, restore);
   st.leftAt = Date.now(); syncMouse(); render();
 }
@@ -1633,13 +1570,12 @@ function ask(o) {
     inText.type = o.secret ? 'password' : 'text';
     inText.placeholder = o.placeholder || ''; inText.value = o.value || '';
     $('#in-hint').textContent = o.hint || '';
-    askKeep = !!o.keep; askStay = !!o.stay; askAt = Date.now();
+    askKeep = !!o.keep; askAt = Date.now();
     askDone = resolve;
     const first = !st.typing;
-    st.keys = false;                       // the field takes over the keyboard that a search box may have held
-    st.typing = true; if (st.parked) setParked(false); syncMouse(); render();
+    st.typing = true; syncMouse(); render();
     window.qazi.setTyping(true).then((ctx) => {
-      if (first && ctx && ctx.title !== undefined) st.ctx = ctx;        // what the user was looking at before
+      if (first && ctx && ctx.title !== undefined) st.ctx = ctx;
       if (o.fill && !inText.value) inText.value = o.fill() || '';
       setTimeout(() => { inText.focus(); inText.select(); }, first ? 90 : 0);
     });
@@ -1657,50 +1593,14 @@ inText.addEventListener('keydown', (e) => {
 });
 $('#in-ok').addEventListener('click', () => answer(inText.value));
 $('#in-cancel').addEventListener('click', () => answer(null));
-// clicking somewhere else puts the field away (without pulling the focus back) — or, for the password steps,
-// leaves it waiting on the pill
 window.addEventListener('blur', () => {
-  if (st.keys) {
-    st.keys = false; if (!st.typing) window.qazi.setTyping(false, false);
-    if (st.stackOpen && st.stackKind === 'vault') markSel();
-  }
-  if (!st.typing || st.parked) return;
-  if (askStay) {
-    setTimeout(() => {
-      if (st.typing && !st.parked && askStay && !document.hasFocus()) { setParked(true); window.qazi.setTyping(false, false); }
-    }, 250);
-    return;
-  }
+  if (!st.typing) return;
   if (Date.now() - askAt < 500) return;
   const d = askDone; askDone = null;
   closeTyping(false);
   if (d) d(null);
 });
-// back on the waiting field: it takes the keyboard again (its buttons work without that)
-views.input.addEventListener('pointerdown', (e) => {
-  if (!st.parked || e.target.closest('button')) return;
-  setParked(false);
-  window.qazi.setTyping(true).then(() => setTimeout(() => inText.focus(), 40));
-});
-
-// a search box under the pill borrows the keyboard the same way, and gives it back when it is done
-function holdKeys(then) {
-  if (st.keys || st.typing) { if (then) then(); return; }
-  st.keys = true;
-  // the page only gets the keyboard once Windows has brought the window forward: focus after that
-  window.qazi.setTyping(true).then(() => setTimeout(() => { if (st.keys && then) then(); }, 90));
-}
-window.addEventListener('focus', () => {
-  const q = $('#v-search');
-  if (st.keys && q && st.stackOpen && st.stackKind === 'vault' && document.activeElement !== q) q.focus();
-});
-// buttons under the pill never take the focus away from a search box
 stackEl.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-function releaseKeys(restore) {
-  if (!st.keys) return;
-  st.keys = false;
-  if (!st.typing) window.qazi.setTyping(false, !!restore);
-}
 
 // ------------------------------------------------------------ quick notes
 // Jot a line and it is kept. A time in the line ("call Ali in 20m", "at 18:30 gym", "۱۰ دقیقه دیگه چای")
@@ -1729,7 +1629,7 @@ function parseReminder(raw) {
 }
 const fmtWhen = (ts) => {
   const d = new Date(ts), left = ts - Date.now();
-  if (left > 0 && left < 3600000) return 'in ' + Math.max(1, Math.round(left / 60000)) + 'm';
+  if (left > 0 && left < 3600000) return T('ui.inMin', { m: Math.max(1, Math.round(left / 60000)) });
   const day = d.toDateString() === new Date().toDateString() ? '' : fWeek.format(d) + ' ';
   return day + pad(d.getHours()) + ':' + pad(d.getMinutes());
 };
@@ -1741,31 +1641,31 @@ window.qazi.onNotes(setNotes);
 window.qazi.notesGet().then(setNotes);
 async function quickNote(edit) {
   setStack(true, 'notes');
-  const v = await ask({ icon: 'jot', placeholder: 'Jot it down…  “call Ali in 20m” reminds you', value: edit ? edit.text : '', hint: '↵' });
+  const v = await ask({ icon: 'jot', placeholder: T('ui.notePlaceholder'), value: edit ? edit.text : '', hint: '↵' });
   if (v === null || !v.trim()) return;
   const r = parseReminder(v);
   setNotes(await window.qazi.noteSave(edit ? edit.id : null, r.text, r.at));
   setStack(false);
-  showHud(r.at ? 'bell' : 'jot', r.at ? 'Reminder ' + fmtWhen(r.at) : 'Noted', r.text, 2000, 'pop');
+  showHud(r.at ? 'bell' : 'jot', r.at ? T('ui.reminderAt', { when: fmtWhen(r.at) }) : T('ui.noted'), r.text, 2000, 'pop');
   emote('happy', 1200);
 }
 function renderNotes() {
   $('#stack-clear').classList.add('hidden');
   if (!st.notes.length) {
-    const e = document.createElement('div'); e.className = 'row empty wide'; e.textContent = 'Nothing noted yet — type and press Enter';
+    const e = document.createElement('div'); e.className = 'row empty wide'; e.textContent = T('ui.emptyNotes');
     stackList.appendChild(e); return;
   }
   st.notes.forEach((n, i) => {
     const row = document.createElement('div'); row.className = 'row clip note' + (n.pinned ? ' pinned' : '') + (n.remind && n.fired ? ' done' : ''); row.style.setProperty('--i', Math.min(i, 6));
-    row.dataset.tip = 'Click to copy · Double-click to edit';
-    const pin = document.createElement('button'); pin.className = 'pin'; pin.dataset.tip = n.pinned ? 'Unpin' : 'Pin on top'; pin.innerHTML = svg(n.pinned ? 'pinned' : 'pin');
+    row.dataset.tip = T('ui.clickNoteTip');
+    const pin = document.createElement('button'); pin.className = 'pin'; pin.dataset.tip = n.pinned ? T('ui.unpin') : T('ui.pin'); pin.innerHTML = svg(n.pinned ? 'pinned' : 'pin');
     const box = document.createElement('span'); box.className = 'mqbox'; box.dir = 'auto';
     const mq = document.createElement('span'); mq.className = 'mq'; mq.textContent = n.text.replace(/\s+/g, ' ');
     box.appendChild(mq);
     row.append(pin, box);
     if (n.remind) {
       const chip = document.createElement('span'); chip.className = 'chip' + (n.fired ? ' off' : ''); chip.innerHTML = svg('bell') + fmtWhen(n.remind);
-      chip.dataset.tip = n.fired ? 'Reminded' : 'Reminder at ' + new Date(n.remind).toLocaleString();
+      chip.dataset.tip = n.fired ? T('ui.reminded') : T('ui.reminderTip', { time: new Date(n.remind).toLocaleString() });
       row.appendChild(chip);
     }
     const tm = document.createElement('span'); tm.className = 'tm dim'; tm.textContent = rel(n.at);
@@ -1774,21 +1674,20 @@ function renderNotes() {
     row.addEventListener('mouseenter', () => startMarquee(box));
     row.addEventListener('mouseleave', () => stopMarquee(box));
     let clickT = 0;
-    row.addEventListener('click', () => { clearTimeout(clickT); clickT = setTimeout(() => { window.qazi.copy(n.text); flash('Copied — paste with Ctrl+V'); }, 230); });
+    row.addEventListener('click', () => { clearTimeout(clickT); clickT = setTimeout(() => { window.qazi.copy(n.text); flash(T('ui.copiedPaste')); }, 230); });
     row.addEventListener('dblclick', () => { clearTimeout(clickT); quickNote(n); });
     pin.addEventListener('click', (e) => { e.stopPropagation(); window.qazi.notePin(n.id).then(setNotes); });
     x.addEventListener('click', (e) => { e.stopPropagation(); window.qazi.noteRemove(n.id).then(setNotes); });
     stackList.appendChild(row);
   });
 }
-// reminders that are due come back as a notification (even over a fullscreen app: you asked for it)
 setInterval(() => {
   const now = Date.now();
   for (const n of st.notes) {
     if (!n.remind || n.fired || n.remind > now) continue;
     n.fired = true;
     window.qazi.noteFired(n.id).then(setNotes);
-    beep(); showNotif({ app: 'Reminder', title: n.text.replace(/\s+/g, ' '), body: '', long: true, action: 'note' });
+    beep(); showNotif({ app: T('ui.reminder'), title: n.text.replace(/\s+/g, ' '), body: '', long: true, action: 'note' });
   }
 }, 3000);
 
@@ -1798,23 +1697,23 @@ function renderSettings() {
   window.qazi.openSettings();
 }
 
-const TOUR = [
-  ['note', 'Now playing', 'Play Spotify or music: cover, app badge & beat-reactive glow', null],
-  ['bell', 'Notifications', 'Live notifications & inbox history', 'inbox'],
-  ['link', 'Smart copy', 'Copy links, math, dates or hex colors', null],
-  ['tray', 'File shelf', 'Drag & drop files to hold temporarily', 'shelf'],
-  ['jot', 'Quick note', 'One line notes & reminders (Ctrl+Alt+N)', 'notes', 'Ctrl Alt N'],
-  ['clipboard', 'Clipboard history', 'Copied text, images & pinned items', 'clips'],
-  ['gear', 'Styles & Themes', 'iPhone Dynamic Island, Glass, Neon & drag-and-drop layout', 'settings'],
+const TOUR_KEYS = [
+  ['note', 'music', null],
+  ['bell', 'notifs', 'inbox'],
+  ['link', 'smart', null],
+  ['tray', 'shelf', 'shelf'],
+  ['jot', 'notes', 'notes', 'Ctrl Alt N'],
+  ['clipboard', 'clips', 'clips'],
+  ['gear', 'settings', 'settings'],
 ];
 function renderTour() {
   $('#stack-clear').classList.add('hidden');
-  TOUR.forEach(([icon, title, text, act, keys], i) => {
-    const row = document.createElement('div'); row.className = 'row set sp tour' + (act ? ' can' : ''); row.style.setProperty('--i', Math.min(i + 1, 6));
+  TOUR_KEYS.forEach(([icon, key, act, keys], i) => {
+    const row = document.createElement('div'); row.className = 'row tour' + (act ? ' can' : ''); row.style.setProperty('--i', Math.min(i + 1, 6));
     const ic = document.createElement('div'); ic.className = 'ic plain'; ic.innerHTML = svg(icon);
     const lbl = document.createElement('span'); lbl.className = 'lbl';
-    const b = document.createElement('b'); b.textContent = title;
-    const d = document.createElement('span'); d.className = 'dim'; d.textContent = text;
+    const b = document.createElement('b'); b.textContent = T(`ui.tour.${key}.t`);
+    const d = document.createElement('span'); d.className = 'dim'; d.textContent = T(`ui.tour.${key}.d`);
     lbl.append(b, d); row.append(ic, lbl);
     if (keys) { const k = document.createElement('span'); k.className = 'keys'; k.textContent = keys; row.appendChild(k); }
     if (act) row.addEventListener('click', () => { st.holdUntil = Date.now() + 6000; const bt = $('[data-act="' + act + '"]'); if (bt) bt.click(); });
@@ -1857,11 +1756,13 @@ window.qazi.onCursor(({ x, y }) => {
 });
 
 // ------------------------------------------------------------ boot
-let hinted = false, toured = false;
+let hinted = false, toured = false, settingsLoaded = false;
 const applySettings = (s) => {
   if (!s) return;
+  const prevVis = `${st.style}|${st.skin}|${st.musicTheme}|${st.face}|${st.scale}|${st.lang}|${JSON.stringify(st.iconOrder)}`;
   st.autoHide = s.autoHide !== false;
   st.hideVideo = s.hideVideo !== false;
+  st.keepMusicVisible = !!s.keepMusicVisible;
   st.notifMs = clamp(Number(s.notifSeconds) || 4, 2, 15) * 1000;
   st.deviceAlerts = s.deviceAlerts !== false;
   st.shelfOn = s.shelf !== false;
@@ -1872,28 +1773,34 @@ const applySettings = (s) => {
   st.react = s.musicReact !== false;
   st.lang = ['en', 'fa', 'fingilish'].includes(s.lang) ? s.lang : 'en';
   st.style = ['iphone', 'glass', 'minimal', 'neon'].includes(s.style) ? s.style : 'iphone';
+  st.scale = clamp(Number(s.scale) || 1, 0.85, 1.35);
+  document.documentElement.style.setProperty('--scale', String(st.scale));
   document.body.dataset.style = st.style;
   st.smartMode = s.smartMode !== false;
   if (Array.isArray(s.iconOrder) && s.iconOrder.length) st.iconOrder = s.iconOrder;
   st.calendar = CALENDARS.includes(s.calendar) ? s.calendar : 'gregorian';
   st.face = s.face === 'clock' ? 'clock' : 'eyes';
   st.settings = s;
-  st.revealUntil = Date.now() + 4500;
+  const nextVis = `${st.style}|${st.skin}|${st.musicTheme}|${st.face}|${st.scale}|${st.lang}|${JSON.stringify(st.iconOrder)}`;
+  if (settingsLoaded && nextVis !== prevVis) {
+    st.revealUntil = Date.now() + 3600;
+  }
+  settingsLoaded = true;
   applyLang();
   applyIconOrder();
-  if (st.stackOpen && st.stackKind === 'settings') { const y = stackList.scrollTop; renderStack(); stackList.scrollTop = y; }
+  if (st.stackOpen) renderStack();
   tick(); render();
   if (!s.toured && !toured) {
     toured = true;
     setTimeout(() => {
-      showNotif({ app: 'Welcome', title: "Hi, I'm Notchly", body: 'Click to see what I can do', action: 'tour', long: true });
+      showNotif({ app: T('ui.welcomeApp'), title: T('ui.welcomeTitle'), body: T('ui.welcomeBody'), action: 'tour', long: true });
       window.qazi.setSetting('toured', true);
     }, 1800);
   }
   if (!s.dndHint && !hinted) {
     hinted = true;
     setTimeout(() => {
-      showNotif({ app: 'Tip', title: 'Banners only here?', body: 'Click, then switch on "Do not disturb"', action: 'dnd', long: true });
+      showNotif({ app: T('ui.tipApp'), title: T('ui.dndTipTitle'), body: T('ui.dndTipBody'), action: 'dnd', long: true });
       window.qazi.hintShown();
     }, 3500);
   }
@@ -1934,12 +1841,12 @@ function smart(raw) {
   const copyIt = (v) => () => window.qazi.copy(v);
   if (/^https?:\/\/[^\s"<>]+$/i.test(t)) {
     let host = t; try { host = new URL(t).host.replace(/^www\./, ''); } catch { return null; }
-    return { icon: 'link', title: host, text: 'click to open', tone: 'blue pop', act: () => window.qazi.openUrl(t) };
+    return { icon: 'link', title: host, text: T('ui.clickToOpen'), tone: 'blue pop', act: () => window.qazi.openUrl(t) };
   }
   let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(t);
   if (m) {
     const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1], n = parseInt(h, 16), rgb = `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
-    return { icon: 'drop', title: '#' + h.toUpperCase(), text: rgb + ' · click to copy', color: '#' + h, act: copyIt(rgb) };
+    return { icon: 'drop', title: '#' + h.toUpperCase(), text: T('ui.clickCopyVal', { val: rgb }), color: '#' + h, act: copyIt(rgb) };
   }
   m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
   if (m) {
@@ -1948,12 +1855,12 @@ function smart(raw) {
     if (y >= 1900 && y <= 2100) {
       const sh = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(y, mo - 1, d));
       const long = new Intl.DateTimeFormat('en-u-ca-persian', { day: 'numeric', month: 'long', weekday: 'short' }).format(new Date(y, mo - 1, d));
-      return { icon: 'cal', title: sh, text: long + ' · click to copy', act: copyIt(sh) };
+      return { icon: 'cal', title: sh, text: T('ui.clickCopyVal', { val: long }), act: copyIt(sh) };
     }
     if (y >= 1300 && y <= 1500) {
       const [gy, gm, gd] = jalaliToGregorian(y, mo, d), g = `${gy}-${pad(gm)}-${pad(gd)}`;
       const long = new Date(gy, gm - 1, gd).toLocaleDateString('en', { day: 'numeric', month: 'long', weekday: 'short' });
-      return { icon: 'cal', title: g, text: long + ' · click to copy', act: copyIt(g) };
+      return { icon: 'cal', title: g, text: T('ui.clickCopyVal', { val: long }), act: copyIt(g) };
     }
     return null;
   }
@@ -1962,7 +1869,7 @@ function smart(raw) {
     const v = calc(t);
     if (v === null) return null;
     const out = String(Math.round(v * 1e8) / 1e8);
-    return { icon: 'calc', title: '= ' + Number(out).toLocaleString('en', { maximumFractionDigits: 8 }), text: 'click to copy', act: copyIt(out) };
+    return { icon: 'calc', title: '= ' + Number(out).toLocaleString('en', { maximumFractionDigits: 8 }), text: T('ui.clickToCopy'), act: copyIt(out) };
   }
   return null;
 }
@@ -1975,14 +1882,14 @@ window.qazi.onClip((c) => {
     st.hudAct = s.act; views.hud.classList.add('act');
     return;
   }
-  if (c.kind === 'text') showHud('copy', 'Copied', c.preview, 1500);
-  else if (c.kind === 'image') showHud('image', 'Copied', 'image', 1400);
-  else if (c.kind === 'files') showHud('file', 'Copied', 'files', 1400);
-  else showHud('copy', 'Copied', '', 1200);
+  if (c.kind === 'text') showHud('copy', T('ui.copied'), c.preview, 1500);
+  else if (c.kind === 'image') showHud('image', T('ui.copied'), T('ui.copiedImage'), 1400);
+  else if (c.kind === 'files') showHud('file', T('ui.copied'), T('ui.copiedFiles'), 1400);
+  else showHud('copy', T('ui.copied'), '', 1200);
 });
 // a browser download finished: one line, click to open it
 window.qazi.onDownload((d) => {
-  showNotif({ app: 'Download finished', title: d.name, body: d.size + (d.risky ? ' · click to show in folder' : ' · click to open'), icon: d.icon, action: 'download', path: d.path });
+  showNotif({ app: T('ui.downloadDone'), title: d.name, body: d.risky ? T('ui.openFolder', { size: d.size }) : T('ui.openFile', { size: d.size }), icon: d.icon, action: 'download', path: d.path });
 });
 window.qazi.onSettings(applySettings);
 window.qazi.getSettings().then(applySettings);

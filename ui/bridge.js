@@ -26,6 +26,7 @@ window.qazi = {
   appVolume: (app) => invoke('app_volume', { app }).catch(() => null),
   setAppVolume: (app, level) => invoke('set_app_volume', { app, level }).catch(() => false),
   toggleAppMute: (app) => invoke('toggle_app_mute', { app }).catch(() => false),
+  monitorsGet: () => invoke('monitors_get').catch(() => []),
   setViz: (v) => quiet(invoke('set_viz', { on: !!v })),
 
   activate: (id, aumid) => quiet(invoke('notif_act', { id: String(id), aumid: aumid || '' })),

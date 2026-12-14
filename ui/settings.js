@@ -21,120 +21,6 @@ const ICONS = {
 };
 const svg = (name) => `<svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`;
 
-const STR = {
-  en: {
-    nav_general: 'General', sub_general: 'Language, clock, startup and alerts',
-    nav_appearance: 'Styles & Skins', sub_appearance: 'Island shapes, skins, presets and rhythm pulse',
-    nav_layout: 'Notch Layout', sub_layout: 'Drag and drop icons anywhere on the left, right or hide them',
-    nav_smart: 'Smart & Behavior', sub_smart: 'Automation, smart copy, clipboard and visibility rules',
-    lang: 'Language', lang_desc: 'Interface language across Notch & Settings',
-    face: 'Resting notch shows', face_eyes: 'Live Eyes', face_clock: 'Digital Clock',
-    calendar: 'Calendar', notifSec: 'Notification stay time',
-    autostart: 'Start with Windows', autostart_desc: 'Launch Notchly automatically on sign-in',
-    autoupdate: 'Auto updates', autoupdate_desc: 'Install new releases automatically when idle',
-    deviceAlerts: 'Battery & Bluetooth alerts', downloadAlerts: 'Download finished alerts',
-    dnd: 'Windows Do Not Disturb', dnd_desc: 'Open Windows notification settings to hide duplicate banners', dnd_btn: 'Open Settings',
-    style_sec: 'Island Style', presets_sec: 'Quick Signature Presets',
-    preset_iphone: 'iPhone Classic', preset_iphone_s: 'OLED Pitch Black',
-    preset_glass: 'Frosted Acrylic', preset_glass_s: 'Ice & Glass',
-    preset_neon: 'Cyber Pulse', preset_neon_s: 'Neon + Cyber',
-    preset_minimal: 'Minimal Focus', preset_minimal_s: 'Clean Matte',
-    style_iphone: 'iPhone Dynamic', style_iphone_desc: 'Pure OLED black, rounded capsule & springy bounce',
-    style_glass: 'Frosted Glass', style_glass_desc: 'Translucent blur with soft light border',
-    style_minimal: 'Minimal Matte', style_minimal_desc: 'Clean flat squircle, fast crisp transitions',
-    style_neon: 'Cyber Neon', style_neon_desc: 'Obsidian core with glowing accent outline',
-    skin: 'Normal Skin', musicTheme: 'Music Skin', live_dock: 'Live Notchly Preview',
-    musicReact: 'Audio-reactive float', musicReact_desc: 'Pulse elevation & glow gently with music bass',
-    visuals: 'Music background canvas', visuals_desc: 'Animated shaders & night sky behind now-playing',
-    preview_lbl: 'Live Notch Bar Preview',
-    zone_left: 'Left Side', zone_right: 'Right Side', zone_hide: 'Hidden Tools',
-    drop_empty: 'Drag an icon here', reset_layout: 'Reset Default',
-    ic_screenshot: 'Screenshot', ic_clip: 'Clipboard', ic_track: 'Music Mode', ic_play: 'Play / Pause', ic_notes: 'Quick Notes',
-    ic_shelf: 'File Shelf', ic_notifs: 'Notifications', ic_settings: 'Settings',
-    smartMode: 'Smart Mode', smartMode_desc: 'Peek briefly on track switch & keep interactions responsive',
-    smartCopy: 'Smart Copy', smartCopy_desc: 'Auto-detect links, math equations, Shamshi/Gregorian dates & hex colors',
-    clipHistory: 'Clipboard History', copyPreview: 'Copy Preview HUD',
-    shelf: 'File Shelf', shelf_desc: 'Drop files on the notch to hold & drag them out anywhere',
-    noteHotkey: 'Quick Note Shortcut', noteHotkey_desc: 'Ctrl + Alt + N opens instant note input',
-    autoHide: 'Auto-hide under windows', hideVideo: 'Hide on fullscreen videos & games',
-    check_upd: 'Check for Updates', checking: 'Checking…', up_to_date: 'Up to date', install_upd: 'Install v{v}',
-  },
-  fa: {
-    nav_general: 'عمومی', sub_general: 'زبان برنامه، ساعت، تقویم و هشدارها',
-    nav_appearance: 'استایل و اسکین', sub_appearance: 'شکل ظاهری ناچ، اسکین‌ها، پریست‌ها و واکنش به صدا',
-    nav_layout: 'چیدمان آیکون‌ها', sub_layout: 'آیکون‌ها را راحت بکشید و بین چپ، راست یا بخش مخفی جابه‌جا کنید',
-    nav_smart: 'هوشمند و رفتار', sub_smart: 'حالت هوشمند، کپی هوشمند، کلیپ‌بورد و قوانین نمایش',
-    lang: 'زبان برنامه', lang_desc: 'زبان ناچ بالا و پنجره تنظیمات',
-    face: 'حالت استراحت ناچ', face_eyes: 'چشم‌های زنده', face_clock: 'ساعت دیجیتال',
-    calendar: 'تقویم', notifSec: 'مدت نمایش اعلان',
-    autostart: 'اجرا همراه با ویندوز', autostart_desc: 'اجرای خودکار ناچلی هنگام روشن شدن سیستم',
-    autoupdate: 'آپدیت خودکار', autoupdate_desc: 'نصب خودکار نسخه‌های جدید در زمان بیکاری',
-    deviceAlerts: 'هشدار شارژ و بلوتوث', downloadAlerts: 'اطلاع پایان دانلود مرورگر',
-    dnd: 'مخفی کردن اعلان تکراری ویندوز', dnd_desc: 'باز کردن تنظیمات ویندوز برای حالت مزاحم نشوید', dnd_btn: 'باز کردن',
-    style_sec: 'استایل ناچ', presets_sec: 'پریست‌های آماده و خاص',
-    preset_iphone: 'کلاسیک آیفون', preset_iphone_s: 'مشکی خالص OLED',
-    preset_glass: 'شیشه‌ای یخی', preset_glass_s: 'شیشه مات + یخ',
-    preset_neon: 'سایبر نئون', preset_neon_s: 'درخشش نئونی',
-    preset_minimal: 'مینیمال تمرکز', preset_minimal_s: 'ساده و بی‌حاشیه',
-    style_iphone: 'داینامیک آیفون', style_iphone_desc: 'مشکی خالص OLED با حاشیه کپسولی و انیمیشن فنری',
-    style_glass: 'شیشه‌ای مات', style_glass_desc: 'پس‌زمینه بلور شفاف با لبه درخشان',
-    style_minimal: 'مینیمال تخت', style_minimal_desc: 'طراحی ساده، سریع و بدون حاشیه اضافه',
-    style_neon: 'نئون سایبری', style_neon_desc: 'بدنه تیره با حاشیه و درخشش هم‌رنگ تم',
-    skin: 'اسکین حالت عادی', musicTheme: 'اسکین حالت موزیک', live_dock: 'پیش‌نمایش زنده ناچلی',
-    musicReact: 'شناور هماهنگ با ریتم', musicReact_desc: 'حرکت و درخشش ظریف ناچ با باس آهنگ',
-    visuals: 'پس‌زمینه گرافیکی موزیک', visuals_desc: 'نمایش انیمیشن و آسمان شب پشت موزیک‌پلیر',
-    preview_lbl: 'پیش‌نمایش زنده نوار ناچ',
-    zone_left: 'سمت چپ', zone_right: 'سمت راست', zone_hide: 'مخفی‌شده',
-    drop_empty: 'آیکونی را به اینجا بکشید', reset_layout: 'بازگشت به پیش‌فرض',
-    ic_screenshot: 'اسکرین‌شات', ic_clip: 'کلیپ‌بورد', ic_track: 'حالت موزیک', ic_play: 'پخش / توقف', ic_notes: 'یادداشت سریع',
-    ic_shelf: 'قفسه فایل', ic_notifs: 'اعلان‌ها', ic_settings: 'تنظیمات',
-    smartMode: 'حالت هوشمند (Smart)', smartMode_desc: 'نمایش کوتاه هنگام عوض شدن آهنگ و مدیریت هوشمند پنجره',
-    smartCopy: 'کپی هوشمند', smartCopy_desc: 'تشخیص خودکار لینک، محاسبات ریاضی، تبدیل تاریخ و کد رنگ',
-    clipHistory: 'تاریخچه کلیپ‌بورد', copyPreview: 'نمایش متن کپی‌شده روی ناچ',
-    shelf: 'قفسه فایل', shelf_desc: 'فایل را روی ناچ بیندازید تا نگه داشته شود',
-    noteHotkey: 'کلید میانبر یادداشت', noteHotkey_desc: 'ترکیب Ctrl + Alt + N برای ثبت سریع یادداشت',
-    autoHide: 'مخفی شدن زیر پنجره‌ها', hideVideo: 'مخفی شدن در ویدیو و بازی تمام‌صفحه',
-    check_upd: 'بررسی آپدیت', checking: 'در حال بررسی…', up_to_date: 'به‌روز است', install_upd: 'نصب نسخه {v}',
-  },
-  fingilish: {
-    nav_general: 'General', sub_general: 'Language, saat, taghvim va alert-ha',
-    nav_appearance: 'Style & Skin', sub_appearance: 'Zaher notch, skin-ha, preset-ha va harekat ba ritm',
-    nav_layout: 'Icon Layout', sub_layout: 'Icon-ha ro rahat drag & drop konid be chap, rast ya hide',
-    nav_smart: 'Smart Mode', sub_smart: 'Halat smart, smart copy va clipboard',
-    lang: 'Zaban Barname', lang_desc: 'Zaban notch va safhe settings',
-    face: 'Halat Adi Notch', face_eyes: 'Cheshm-ha', face_clock: 'Clock',
-    calendar: 'Calendar', notifSec: 'Modat namayesh notification',
-    autostart: 'Ejra ba Windows', autostart_desc: 'Start khodkar ba roshan shodan system',
-    autoupdate: 'Auto Update', autoupdate_desc: 'Install khodkar version jadid',
-    deviceAlerts: 'Alert Battery & Bluetooth', downloadAlerts: 'Alert Download-ha',
-    dnd: 'Bastan Notification Windows', dnd_desc: 'Settings Do Not Disturb Windows', dnd_btn: 'Open',
-    style_sec: 'Notch Style', presets_sec: 'Preset-haye Amade',
-    preset_iphone: 'iPhone Classic', preset_iphone_s: 'Meshki Khales',
-    preset_glass: 'Shishei Ice', preset_glass_s: 'Glass + Ice',
-    preset_neon: 'Cyber Neon', preset_neon_s: 'Noor Neon',
-    preset_minimal: 'Minimal Focus', preset_minimal_s: 'Sade va Tamiz',
-    style_iphone: 'iPhone Dynamic', style_iphone_desc: 'Meshki khales ba animation fanari',
-    style_glass: 'Shishei (Glass)', style_glass_desc: 'Blur shafaf ba hashiye noorani',
-    style_minimal: 'Minimal', style_minimal_desc: 'Sade, sari va tamiz',
-    style_neon: 'Cyber Neon', style_neon_desc: 'Hashiye neon hamrang ba theme',
-    skin: 'Skin Halat Adi', musicTheme: 'Skin Halat Music', live_dock: 'Live Notchly Preview',
-    musicReact: 'Shenavar ba Ritm', musicReact_desc: 'Harekat va noor hamahang ba bass ahang',
-    visuals: 'Background Graphic Music', visuals_desc: 'Namayesh animation posht music player',
-    preview_lbl: 'Live Notch Preview',
-    zone_left: 'Samt Chap', zone_right: 'Samt Rast', zone_hide: 'Hide',
-    drop_empty: 'Icon ro inja drag konid', reset_layout: 'Reset Default',
-    ic_screenshot: 'Screenshot', ic_clip: 'Clipboard', ic_track: 'Music Mode', ic_play: 'Play / Pause', ic_notes: 'Quick Notes',
-    ic_shelf: 'File Shelf', ic_notifs: 'Notifications', ic_settings: 'Settings',
-    smartMode: 'Smart Mode', smartMode_desc: 'Namayesh kootah vaghti ahang avaz mishe',
-    smartCopy: 'Smart Copy', smartCopy_desc: 'Tashkhis link, riazi, tarikh va rang-ha',
-    clipHistory: 'Clipboard History', copyPreview: 'Namayesh matn copy shode',
-    shelf: 'File Shelf', shelf_desc: 'File ro rooye notch bendazid ta negah dare',
-    noteHotkey: 'Shortcut Note', noteHotkey_desc: 'Ctrl + Alt + N baraye note sari',
-    autoHide: 'Hide zire panjere-ha', hideVideo: 'Hide dar video va fullscreen',
-    check_upd: 'Check Update', checking: 'Dar hal check…', up_to_date: 'Update ast', install_upd: 'Install {v}',
-  },
-};
-
 const THEME_DEFS = {
   none:    { name: 'None (Style)', swatch: 'linear-gradient(135deg,rgba(255,255,255,.16),rgba(0,0,0,.85))', acc: '#7c5cff', acc2: '#a98bff', rgb: '124, 92, 255' },
   black:   { name: 'Black',       swatch: '#09090b',                                                  acc: '#7c5cff', acc2: '#a98bff', rgb: '124, 92, 255' },
@@ -146,10 +32,10 @@ const THEME_DEFS = {
   cyber:   { name: 'Cyber',       swatch: 'linear-gradient(135deg,#006d77,#00b4d8,#ff007f)',          acc: '#00b4d8', acc2: '#ff007f', rgb: '0, 180, 216' },
   reactor: { name: 'Reactor',     swatch: 'linear-gradient(135deg,#1d5c0b,#b6ff3a)',                  acc: '#6fd61f', acc2: '#b6ff3a', rgb: '182, 255, 58' },
   venom:   { name: 'Venom',       swatch: 'radial-gradient(circle at 32% 30%,#e6eaf2 0 12%,#3a3d47 35%,#050507)', acc: '#8a8f9c', acc2: '#e6eaf2', rgb: '230, 234, 242' },
-  cloud:   { name: 'Storm Cloud', swatch: 'linear-gradient(135deg,#566885,#b9c8e0,#ffffff)',          acc: '#7f93b3', acc2: '#d5e1f5', rgb: '185, 200, 224' },
+  cloud:   { name: 'Storm Cloud', swatch: 'linear-gradient(135deg,#566885,#b9c8e0,#ffffff)',          acc: '#7f93b3', acc2: '#d5e1f5', rgb: '185, 200, 224', light: true },
   water:   { name: 'Water',       swatch: 'linear-gradient(135deg,#0b49b8,#5fe0e6)',                  acc: '#1aa6e8', acc2: '#5fe0e6', rgb: '95, 224, 230' },
   lava:    { name: 'Lava',        swatch: 'linear-gradient(160deg,#2c0803,#e24a0e,#ffd24a)',          acc: '#ff7a18', acc2: '#ffd24a', rgb: '255, 122, 24' },
-  ice:     { name: 'Ice',         swatch: 'linear-gradient(160deg,#f4fbff,#5aa9e6)',                  acc: '#5aa9e6', acc2: '#9fd3f7', rgb: '159, 211, 247' },
+  ice:     { name: 'Ice',         swatch: 'linear-gradient(160deg,#f4fbff,#5aa9e6)',                  acc: '#5aa9e6', acc2: '#9fd3f7', rgb: '159, 211, 247', light: true },
 };
 
 const DEFAULT_ORDER = [
@@ -161,15 +47,14 @@ const DEFAULT_ORDER = [
 const CANON = { shot: 'screenshot', clips: 'clip', inbox: 'notifs', gear: 'settings' };
 
 let cfg = {};
+let monitors = [];
 let activeTab = 'general';
 let updateVer = '';
 let dragId = null;
 
 function T(k, vars) {
   const lang = ['en', 'fa', 'fingilish'].includes(cfg.lang) ? cfg.lang : 'en';
-  let s = (STR[lang] && STR[lang][k]) || STR.en[k] || k;
-  if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b);
-  return s;
+  return window.notchlyT ? window.notchlyT(lang, k, vars) : k;
 }
 function setPref(key, value) {
   cfg[key] = value;
@@ -224,34 +109,76 @@ function rowSeg(title, desc, key, opts) {
   row.append(meta, seg);
   return row;
 }
-function rowStep(title, key, min, max, unit) {
+function rowStep(title, key, min, max, suffix) {
   const row = document.createElement('div'); row.className = 'srow';
   const meta = document.createElement('div'); meta.className = 'meta';
   meta.innerHTML = `<div class="title">${title}</div>`;
-  const cur = Math.max(min, Math.min(max, Number(cfg[key]) || 4));
-  const box = document.createElement('div'); box.className = 'step';
-  const m = document.createElement('button'); m.textContent = '−';
-  const v = document.createElement('span'); v.textContent = cur + unit;
-  const p = document.createElement('button'); p.textContent = '+';
-  m.addEventListener('click', () => setPref(key, Math.max(min, cur - 1)));
-  p.addEventListener('click', () => setPref(key, Math.min(max, cur + 1)));
-  box.append(m, v, p);
-  row.append(meta, box);
+  const val = Number(cfg[key] ?? 4);
+  const st = document.createElement('div'); st.className = 'step';
+  const b1 = document.createElement('button'); b1.textContent = '−';
+  const sp = document.createElement('span'); sp.textContent = val + suffix;
+  const b2 = document.createElement('button'); b2.textContent = '+';
+  b1.addEventListener('click', () => setPref(key, Math.max(min, val - 1)));
+  b2.addEventListener('click', () => setPref(key, Math.min(max, val + 1)));
+  st.append(b1, sp, b2);
+  row.append(meta, st);
   return row;
 }
-function rowBtn(title, desc, btnText, onClick) {
+function rowRange(title, desc, key, min, max, step, fmt) {
   const row = document.createElement('div'); row.className = 'srow';
   const meta = document.createElement('div'); meta.className = 'meta';
   meta.innerHTML = `<div class="title">${title}</div>` + (desc ? `<div class="desc">${desc}</div>` : '');
-  const bt = document.createElement('button'); bt.className = 'btn-pill'; bt.textContent = btnText;
+  const cur = Number(cfg[key] ?? (min <= 1 && max >= 1 ? 1 : min));
+  const wrap = document.createElement('div'); wrap.className = 'range-wrap';
+  const inp = document.createElement('input');
+  inp.type = 'range'; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(cur);
+  const lbl = document.createElement('span'); lbl.className = 'range-val'; lbl.textContent = fmt(cur);
+  inp.addEventListener('input', () => {
+    const v = Number(inp.value);
+    lbl.textContent = fmt(v);
+    cfg[key] = v;
+    invoke('settings_set', { key, value: v }).catch(() => {});
+  });
+  wrap.append(inp, lbl);
+  row.append(meta, wrap);
+  return row;
+}
+function rowSelect(title, desc, key, options) {
+  const row = document.createElement('div'); row.className = 'srow';
+  const meta = document.createElement('div'); meta.className = 'meta';
+  meta.innerHTML = `<div class="title">${title}</div>` + (desc ? `<div class="desc">${desc}</div>` : '');
+  const sel = document.createElement('select'); sel.className = 'sel';
+  const cur = String(cfg[key] ?? options[0][0]);
+  options.forEach(([val, lbl]) => {
+    const opt = document.createElement('option');
+    opt.value = String(val); opt.textContent = lbl;
+    if (String(val) === cur) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', () => setPref(key, Number(sel.value)));
+  row.append(meta, sel);
+  return row;
+}
+function rowBtn(title, desc, btnTxt, onClick) {
+  const row = document.createElement('div'); row.className = 'srow';
+  const meta = document.createElement('div'); meta.className = 'meta';
+  meta.innerHTML = `<div class="title">${title}</div>` + (desc ? `<div class="desc">${desc}</div>` : '');
+  const bt = document.createElement('button'); bt.className = 'btn-pill'; bt.textContent = btnTxt;
   bt.addEventListener('click', onClick);
   row.append(meta, bt);
   return row;
 }
 
 function renderGeneral(body) {
+  const monOpts = [[-1, T('monitor_primary')]];
+  monitors.forEach((m) => {
+    const tag = m.primary ? ' ★' : '';
+    monOpts.push([m.index, `${m.name} (${m.width}×${m.height})${tag}`]);
+  });
   body.appendChild(makeCard([
     rowSeg(T('lang'), T('lang_desc'), 'lang', [['en', 'English'], ['fa', 'فارسی'], ['fingilish', 'Fingilish']]),
+    rowSelect(T('monitor'), T('monitor_desc'), 'monitor', monOpts),
+    rowRange(T('offsetY'), T('offsetY_desc'), 'offsetY', 0, 80, 2, (v) => `${Math.round(v)}px`),
     rowSeg(T('face'), '', 'face', [['eyes', T('face_eyes')], ['clock', T('face_clock')]]),
     rowSeg(T('calendar'), '', 'calendar', [['gregorian', 'Gregorian'], ['shamsi', 'Shamsi'], ['shamsi-fa', 'شمسی'], ['both', 'Both']]),
     rowStep(T('notifSec'), 'notifSeconds', 2, 15, 's'),
@@ -309,7 +236,7 @@ function renderAppearance(body) {
   body.appendChild(grid);
 
   const allThemes = Object.keys(THEME_DEFS);
-  const skinName = (id) => id === 'none' ? (cfg.lang === 'fa' ? 'پیش‌فرض استایل' : 'None (Default)') : THEME_DEFS[id].name;
+  const skinName = (id) => id === 'none' ? T('skin_none') : THEME_DEFS[id].name;
   const skinCard = document.createElement('div'); skinCard.className = 'card';
   skinCard.innerHTML = `<div class="srow"><div class="meta"><div class="title">${T('skin')}</div></div></div>`;
   const s1 = document.createElement('div'); s1.className = 'swatches';
@@ -337,6 +264,7 @@ function renderAppearance(body) {
   body.appendChild(musCard);
 
   body.appendChild(makeCard([
+    rowRange(T('scale'), T('scale_desc'), 'scale', 0.85, 1.35, 0.05, (v) => `${Math.round(v * 100)}%`),
     rowToggle(T('musicReact'), T('musicReact_desc'), 'musicReact'),
     rowToggle(T('visuals'), T('visuals_desc'), 'visuals'),
   ]));
@@ -349,12 +277,11 @@ function renderLayout(body) {
     setPref('iconOrder', next);
   };
 
-  // Visual live preview bar
   const pWrap = document.createElement('div'); pWrap.className = 'preview-notch-wrap';
   const pLbl = document.createElement('div'); pLbl.className = 'preview-label'; pLbl.textContent = T('preview_lbl');
   const pBar = document.createElement('div'); pBar.className = 'preview-notch';
   const pLeft = document.createElement('div'); pLeft.className = 'pn-side';
-  const pClock = document.createElement('div'); pClock.className = 'pn-clock'; pClock.textContent = '18:30';
+  const pClock = document.createElement('div'); pClock.className = 'pn-clock'; pClock.textContent = nowHM();
   const pRight = document.createElement('div'); pRight.className = 'pn-side';
   order.forEach((it) => {
     if (it.side === 'left') pLeft.innerHTML += svg(it.id);
@@ -459,9 +386,21 @@ function renderSmart(body) {
     rowToggle(T('noteHotkey'), T('noteHotkey_desc'), 'noteHotkey'),
   ]));
   body.appendChild(makeCard([
-    rowToggle(T('autoHide'), '', 'autoHide'),
-    rowToggle(T('hideVideo'), '', 'hideVideo'),
+    rowToggle(T('autoHide'), T('autoHide_desc'), 'autoHide'),
+    rowToggle(T('keepMusicVisible'), T('keepMusicVisible_desc'), 'keepMusicVisible', () => !!cfg.keepMusicVisible),
+    rowToggle(T('hideVideo'), T('hideVideo_desc'), 'hideVideo'),
   ]));
+}
+
+function nowHM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function syncClocks() {
+  const hm = nowHM();
+  const lnClk = $('#ln-clock'), dockClk = $('#dc-clock');
+  if (lnClk) lnClk.textContent = hm;
+  if (dockClk) dockClk.textContent = hm;
 }
 
 function applyThemeToWindow() {
@@ -478,26 +417,21 @@ function renderAll() {
   document.documentElement.lang = lang === 'fa' ? 'fa' : 'en';
   document.body.dir = lang === 'fa' ? 'rtl' : 'ltr';
   applyThemeToWindow();
-  $('#ver').textContent = 'v' + (cfg.version || '1.0.0');
+  $('#ver').textContent = 'v' + (cfg.version || '1.1.0');
   const tbTitle = $('#tb-title');
-  if (tbTitle) tbTitle.textContent = lang === 'fa' ? 'تنظیمات ناچلی' : 'Notchly Settings';
-  const ln = $('#live-notch'), lnClk = $('#ln-clock');
+  if (tbTitle) tbTitle.textContent = T('tb_title');
+  const ln = $('#live-notch');
   if (ln) ln.classList.toggle('clock', cfg.face === 'clock');
-  if (lnClk) {
-    const d = new Date();
-    lnClk.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  }
-  const dockLbl = $('#dock-lbl'), dockPill = $('#dock-pill'), dockL = $('#dock-left'), dockR = $('#dock-right'), dockClk = $('#dc-clock');
+  const dockLbl = $('#dock-lbl'), dockPill = $('#dock-pill'), dockL = $('#dock-left'), dockR = $('#dock-right');
   if (dockLbl) dockLbl.textContent = T('live_dock');
   if (dockPill) {
     dockPill.classList.toggle('clock', cfg.face === 'clock');
     const sk = THEME_DEFS[cfg.skin];
-    dockPill.style.background = (cfg.skin && cfg.skin !== 'none' && cfg.skin !== 'black' && sk) ? sk.swatch : '';
+    const hasSkinBg = cfg.skin && cfg.skin !== 'none' && cfg.skin !== 'black' && sk;
+    dockPill.style.background = hasSkinBg ? sk.swatch : '';
+    dockPill.classList.toggle('light', !!(hasSkinBg && sk.light));
   }
-  if (dockClk) {
-    const d = new Date();
-    dockClk.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  }
+  syncClocks();
   if (dockL && dockR) {
     dockL.innerHTML = ''; dockR.innerHTML = '';
     normalizeOrder(cfg.iconOrder).forEach((it) => {
@@ -535,7 +469,7 @@ $('#upd-btn').addEventListener('click', async () => {
   upd.textContent = T('checking');
   const r = await invoke('update_check').catch(() => 'failed');
   if (typeof r === 'string' && r.startsWith('ready')) { updateVer = r.slice(6); renderAll(); }
-  else upd.textContent = r === 'none' ? T('up_to_date') : 'Error';
+  else upd.textContent = r === 'none' ? T('up_to_date') : T('upd_err');
 });
 
 const curWin = window.__TAURI__?.window?.getCurrentWindow?.();
@@ -553,7 +487,7 @@ window.addEventListener('resize', () => {
   }, 260);
 });
 
-// Interactive live mini-notch eyes & clock in titlebar
+// Interactive live mini-notch eyes & clock in titlebar + bottom dock
 const ln = $('#live-notch'), lnEyes = $('#ln-eyes'), e1 = $('#ln-e1'), e2 = $('#ln-e2');
 document.addEventListener('pointermove', (ev) => {
   if (!ln || cfg.face === 'clock') return;
@@ -568,19 +502,12 @@ setInterval(() => {
   lnEyes.classList.add('blink');
   setTimeout(() => lnEyes.classList.remove('blink'), 130);
 }, 3800);
-setInterval(() => {
-  const lnClk = $('#ln-clock');
-  if (lnClk && cfg.face === 'clock') {
-    const d = new Date();
-    lnClk.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  }
-}, 15000);
+setInterval(syncClocks, 5000);
 ln?.addEventListener('click', () => {
   ln.classList.add('pop');
   setTimeout(() => ln.classList.remove('pop'), 360);
 });
 
-// Custom themed tooltip for Settings elements (no native browser tooltip)
 const stTip = $('#st-tip');
 let stTipT = 0;
 document.addEventListener('pointerover', (e) => {
@@ -603,5 +530,12 @@ listen('settings', (e) => { cfg = e.payload || {}; renderAll(); });
 listen('helper', (e) => {
   if (e.payload && e.payload.t === 'update') { updateVer = e.payload.version || ''; renderAll(); }
 });
-invoke('settings_get').then((s) => { cfg = s || {}; renderAll(); });
+Promise.all([
+  invoke('settings_get').catch(() => ({})),
+  invoke('monitors_get').catch(() => []),
+]).then(([s, m]) => {
+  cfg = s || {};
+  monitors = Array.isArray(m) ? m : [];
+  renderAll();
+});
 })();
