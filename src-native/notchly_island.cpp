@@ -686,6 +686,7 @@ struct Settings {
     bool autoHideFullscreen = true;
     bool borderMergedMode = false;
     bool unhideOnHover = true;
+    int unhideHoverDelayMs = 500;
     bool alwaysOnTop = true;
     bool expandOnHover = true;
     bool autoDpiScale = true;
@@ -2835,6 +2836,10 @@ void LoadSettings() {
     const std::wstring hideSec = GetStringSettingWithFallback(L"Behavior.AutoHideIdleSeconds", L"Appearance.AutoHideIdleSeconds");
     next.autoHideIdleSeconds = hideSec.empty() ? 0 : _wtoi(hideSec.c_str());
     next.unhideOnHover = Wh_GetIntSetting(L"Behavior.UnhideOnHover") != 0;
+    {
+        const std::wstring dStr = GetStringSettingCopy(L"Behavior.UnhideHoverDelayMs");
+        next.unhideHoverDelayMs = dStr.empty() ? 500 : ClampInt(_wtoi(dStr.c_str()), 0, 2000);
+    }
     next.alwaysOnTop = Wh_GetIntSetting(L"Behavior.AlwaysOnTop") != 0;
     const int localExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1);
     next.expandOnHover = localExpandOnHover >= 0 ? (localExpandOnHover != 0) : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
@@ -5454,28 +5459,12 @@ DWORD WINAPI NotificationThreadProc(void*) {
     bool firstPoll = true;
     bool accessLogged = false;
 
-    // The Windows Notification Service (WNS) and UWP subsystem take time to initialize on boot.
-    // If this runs too early, instantiating UserNotificationListener::Current()
-    // can permanently bind to an uninitialized COM proxy, permanently breaking notifications for the process.
-    // To prevent this, we enforce a strict 30-second delay from process creation before touching the API.
-    FILETIME creationTime, exitTime, kernelTime, userTime;
-    if (GetProcessTimes(GetCurrentProcess(), &creationTime, &exitTime, &kernelTime, &userTime)) {
-        ULARGE_INTEGER ct;
-        ct.LowPart = creationTime.dwLowDateTime;
-        ct.HighPart = creationTime.dwHighDateTime;
-
-        FILETIME systemTime;
-        GetSystemTimeAsFileTime(&systemTime);
-        ULARGE_INTEGER st;
-        st.LowPart = systemTime.dwLowDateTime;
-        st.HighPart = systemTime.dwHighDateTime;
-
-        uint64_t msSinceProcessStart = (st.QuadPart - ct.QuadPart) / 10000;
-        if (msSinceProcessStart < 30000) {
-            DWORD waitTime = 30000 - (DWORD)msSinceProcessStart;
-            Wh_Log(L"Process started recently. Delaying UserNotificationListener init by %d ms to let UWP subsystem load...", waitTime);
-            WaitForSingleObject(g_stopEvent, waitTime);
-        }
+    // Only wait if Windows itself just booted (< 25s uptime), NOT 30s on every app launch!
+    const ULONGLONG uptimeMs = GetTickCount64();
+    if (uptimeMs < 25000) {
+        WaitForSingleObject(g_stopEvent, static_cast<DWORD>(25000 - uptimeMs));
+    } else {
+        WaitForSingleObject(g_stopEvent, 400);
     }
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
@@ -5540,10 +5529,28 @@ DWORD WINAPI NotificationThreadProc(void*) {
 
                             NotificationSnapshot snapshot;
                             snapshot.active = true;
-                            snapshot.expiresAt = NowSeconds() + 4.0;
-                            auto appInfo = userNotification.AppInfo();
-                            auto displayInfo = appInfo.DisplayInfo();
-                            snapshot.app = displayInfo.DisplayName().c_str();
+                            snapshot.expiresAt = NowSeconds() + 4.5;
+
+                            // Safely read AppInfo/DisplayInfo — desktop/Electron/Win32 toasts may have null AppInfo or throw E_NOTIMPL
+                            try {
+                                auto appInfo = userNotification.AppInfo();
+                                if (appInfo) {
+                                    auto displayInfo = appInfo.DisplayInfo();
+                                    if (displayInfo) {
+                                        snapshot.app = displayInfo.DisplayName().c_str();
+                                        try {
+                                            auto logo = displayInfo.GetLogo({32.0f, 32.0f});
+                                            std::vector<uint8_t> logoBytes = ReadWinRtStreamBytes(logo);
+                                            if (!logoBytes.empty()) {
+                                                BitmapPixels decoded;
+                                                if (DecodeImageBytesToPixels(logoBytes, &decoded)) {
+                                                    snapshot.icon = PixelsRef(std::move(decoded));
+                                                }
+                                            }
+                                        } catch (...) {}
+                                    }
+                                }
+                            } catch (...) {}
 
                             // Filter out noisy background console/script engines like PowerShell that fire system toasts unexpectedly
                             const std::wstring lowerApp = ToLowerCopy(snapshot.app);
@@ -5552,33 +5559,31 @@ DWORD WINAPI NotificationThreadProc(void*) {
                                 lowerApp.find(L"cmd.exe") != std::wstring::npos) {
                                 continue;
                             }
-                            try {
-                                auto logo = displayInfo.GetLogo({32.0f, 32.0f});
-                                std::vector<uint8_t> logoBytes = ReadWinRtStreamBytes(logo);
-                                if (!logoBytes.empty()) {
-                                    BitmapPixels decoded;
-                                    if (DecodeImageBytesToPixels(logoBytes, &decoded)) {
-                                        snapshot.icon = PixelsRef(std::move(decoded));
-                                    }
-                                }
-                            } catch (...) {
-                            }
 
                             if (!snapshot.icon && !snapshot.app.empty()) {
                                 snapshot.icon = FindAppIconByName(snapshot.app, 64);
                             }
 
-                            auto notification = userNotification.Notification();
-                            auto binding = notification.Visual().GetBinding(KnownNotificationBindings::ToastGeneric());
-                            if (binding) {
-                                auto textElements = binding.GetTextElements();
-                                if (textElements.Size() > 0) {
-                                    snapshot.title = textElements.GetAt(0).Text().c_str();
+                            try {
+                                auto notification = userNotification.Notification();
+                                if (notification && notification.Visual()) {
+                                    auto visual = notification.Visual();
+                                    auto binding = visual.GetBinding(KnownNotificationBindings::ToastGeneric());
+                                    if (!binding) {
+                                        auto bindings = visual.Bindings();
+                                        if (bindings && bindings.Size() > 0) binding = bindings.GetAt(0);
+                                    }
+                                    if (binding) {
+                                        auto textElements = binding.GetTextElements();
+                                        if (textElements.Size() > 0) {
+                                            snapshot.title = textElements.GetAt(0).Text().c_str();
+                                        }
+                                        if (textElements.Size() > 1) {
+                                            snapshot.body = textElements.GetAt(1).Text().c_str();
+                                        }
+                                    }
                                 }
-                                if (textElements.Size() > 1) {
-                                    snapshot.body = textElements.GetAt(1).Text().c_str();
-                                }
-                            }
+                            } catch (...) {}
 
                             if (snapshot.title.empty()) {
                                 snapshot.title = snapshot.app.empty() ? L"New notification" : snapshot.app;
@@ -5594,6 +5599,12 @@ DWORD WINAPI NotificationThreadProc(void*) {
                             {
                                 std::lock_guard lock(g_stateMutex);
                                 g_state.notification = std::move(snapshot);
+                            }
+                            // Wake island immediately even if parked in Auto-Hide!
+                            g_autoHiddenParked = false;
+                            g_layoutDirty = true;
+                            if (HWND hwnd = g_hwnd; hwnd && IsWindow(hwnd)) {
+                                PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
                             }
                             TriggerNudge();
                         } catch (const winrt::hresult_error& nex) {
@@ -5626,7 +5637,7 @@ DWORD WINAPI NotificationThreadProc(void*) {
                     break;
                 }
 
-                WaitForSingleObject(g_stopEvent, 1000);
+                WaitForSingleObject(g_stopEvent, 500);
             }
         } catch (const winrt::hresult_error& ex) {
             if (!accessLogged) {
@@ -22439,6 +22450,40 @@ inline void NotifyMouseThreadParkedChanged() {
     }
 }
 std::atomic<int64_t> g_lastMouseWakeCheckMs = 0;
+std::atomic<int64_t> g_hiddenHoverEnterMs = 0;
+
+// Tight, intentional edge wake strip when the island is hidden (150px wide x 6px tall
+// right at the screen edge so passing over browser tabs never triggers accidental popups).
+RECT GetHiddenWakeRect() {
+    RECT r = GetIslandDockRect();
+    const int cx = (r.left + r.right) / 2;
+    const int halfW = static_cast<int>(75.0f * g_settings.sizeScale);
+    r.left = cx - halfW;
+    r.right = cx + halfW;
+    if (IsBottomPosition(g_settings.position)) {
+        r.top = r.bottom - 6;
+    } else {
+        r.bottom = r.top + 6;
+    }
+    return r;
+}
+
+bool CheckHiddenHoverDwellReady(POINT pt, int64_t nowMs) {
+    RECT wakeRect = GetHiddenWakeRect();
+    if (!PtInRect(&wakeRect, pt)) {
+        g_hiddenHoverEnterMs.store(0, std::memory_order_relaxed);
+        return false;
+    }
+    int64_t enterMs = g_hiddenHoverEnterMs.load(std::memory_order_relaxed);
+    if (enterMs == 0) {
+        g_hiddenHoverEnterMs.store(nowMs, std::memory_order_relaxed);
+        enterMs = nowMs;
+    }
+    const int delayMs = g_settings.unhideHoverDelayMs;
+    // Keep g_hiddenHoverEnterMs intact while cursor stays inside wakeRect so the render thread
+    // immediately sees hover == true on the wake frame instead of restarting the timer!
+    return (delayMs <= 0 || (nowMs - enterMs) >= delayMs);
+}
 
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && wParam == WM_MOUSEMOVE &&
@@ -22446,12 +22491,11 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
         g_autoHiddenParked.load(std::memory_order_relaxed)) {
         const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
         const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
-        if (nowMs - last >= 60) {  // ~16Hz check rate for responsive unhide
+        if (nowMs - last >= 50) {
             g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
             auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
             HWND hwnd = g_hwnd;
-            RECT dockRect = GetIslandDockRect();
-            if (hwnd && PtInRect(&dockRect, info->pt)) {
+            if (hwnd && CheckHiddenHoverDwellReady(info->pt, nowMs)) {
                 g_autoHiddenParked = false;
                 PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
             }
@@ -22511,14 +22555,15 @@ DWORD WINAPI MouseThreadProc(void*) {
             POINT curPt{};
             HWND hwnd = g_hwnd;
             if (hwnd && GetCursorPos(&curPt)) {
-                RECT dockRect = GetIslandDockRect();
-                if (PtInRect(&dockRect, curPt)) {
+                if (CheckHiddenHoverDwellReady(curPt, static_cast<int64_t>(GetTickCount64()))) {
                     g_autoHiddenParked = false;
                     PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
                 }
             }
+        } else {
+            g_hiddenHoverEnterMs.store(0, std::memory_order_relaxed);
         }
-        MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, wanted ? 80 : 1000, QS_ALLINPUT);
+        MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, wanted ? 60 : 1000, QS_ALLINPUT);
     }
 
     if (g_mouseHook) {
@@ -24611,6 +24656,13 @@ DWORD WINAPI RenderThreadProc(void*) {
                 lastInteractionTime = NowSeconds();
                 continue;
             }
+            if (message.message == WM_APP_MOUSE_WAKE) {
+                // Give the island a smooth 1.2s unhide grace period while springs expand from 0x0
+                g_hotkeyUnhideUntil.store(NowSeconds() + 1.2);
+                lastInteractionTime = NowSeconds();
+                g_layoutDirty = true;
+                continue;
+            }
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
@@ -24858,8 +24910,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             }
             hover = PtInRect(&hoverRect, cursor) != FALSE;
         } else if (g_settings.unhideOnHover) {
-            RECT dockRect = GetIslandDockRect();
-            hover = PtInRect(&dockRect, cursor) != FALSE;
+            hover = CheckHiddenHoverDwellReady(cursor, static_cast<int64_t>(GetTickCount64()));
         }
 
         // A file drag hovering over the island counts as hover, so it expands onto
@@ -25009,7 +25060,7 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         bool isHidden = false;
         if (!unhideGraceActive) {
-            if (g_settings.autoHideOnVideo && s_videoWatchingCached && !isHoverExpanded && !hoverUnhides && !pinned) {
+            if (g_settings.autoHideOnVideo && s_videoWatchingCached && !isTransientAlert && !isHoverExpanded && !hoverUnhides && !pinned) {
                 isHidden = true;
             } else if (g_settings.autoHideIdleSeconds == -1 && !isTransientAlert && !isHoverExpanded && !hoverUnhides && !pinned) {
                 isHidden = true;
@@ -25819,11 +25870,21 @@ void NotchlyIsland_ShowExpanded(int /*tabIndex*/) {
 }
 
 void NotchlyIsland_NotifyToast(const std::wstring& title, const std::wstring& body, uint32_t /*accentRgb*/) {
-    // Trigger notification toast inside Island
+    NotificationSnapshot snap;
+    snap.active = true;
+    snap.expiresAt = NowSeconds() + 4.5;
+    snap.app = L"Notchly";
+    snap.title = body.empty() ? title : (title + L" - " + body);
+    {
+        std::lock_guard lock(g_stateMutex);
+        g_state.notification = std::move(snap);
+    }
+    g_autoHiddenParked = false;
+    g_layoutDirty = true;
     HWND hwnd = g_hwnd;
     if (hwnd && IsWindow(hwnd)) {
         PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
     }
-    (void)title; (void)body;
+    TriggerNudge();
 }
 

@@ -9,7 +9,7 @@
 #define WH_MOD_ID L"notchly"
 #endif
 #ifndef WH_MOD_VERSION
-#define WH_MOD_VERSION L"2.2.0"
+#define WH_MOD_VERSION L"2.3.0"
 #endif
 #include <cstdio>
 #include <cstring>
@@ -209,6 +209,7 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defStr(L"Behavior.AutoHideIdleSeconds", L"0");
     defInt(L"Behavior.AutoHideFullscreen", 1);
     defInt(L"Behavior.UnhideOnHover", 1);
+    defStr(L"Behavior.UnhideHoverDelayMs", L"500");
 
     defStr(L"Animations.TargetFPS", L"auto");
     defStr(L"Animations.AnimationStyle", L"default");
@@ -257,7 +258,7 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defInt(L"Modules.Clipboard", 1);
     defInt(L"Modules.StatusCountdownProgress", 0);
     defInt(L"Modules.DoNotDisturbIndicator", 1);
-    defInt(L"Modules.NotificationRespectDnD", 1);
+    defInt(L"Modules.NotificationRespectDnD", 0);
     defInt(L"Modules.HardwareMonitorModule", 1);
     defInt(L"Modules.GameOverlay", 0);
     defInt(L"Modules.ShowMetricText", 0);
@@ -317,6 +318,7 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defInt(L"Notchly.AutoHideOnVideo", 1);        // Auto-hide island while watching YouTube / Anime / Video players
     defInt(L"Notchly.LaunchAtStartup", 0);        // HKCU Run entry
     defInt(L"Notchly.AutoCheckUpdates", 1);       // GitHub Releases auto-updater
+    defInt(L"Notchly.SilentAutoUpdate", 1);       // Automatically download & silent-install (/S) new releases
 }
 
 inline void EnsureInitializedUnlocked(StoreData& s) {

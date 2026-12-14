@@ -290,7 +290,7 @@ void DrawSettingsUi(HWND hwnd) {
         g_sRt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(25, 33, 45, 41), 4, 4), bPillDark.Get());
 
         std::wstring brand = L"Notchly";
-        std::wstring ver = L"Studio v2.2  •  Direct2D";
+        std::wstring ver = L"Studio v2.3  •  Direct2D";
         g_sRt->DrawTextW(brand.c_str(), (UINT32)brand.size(), g_fBrand.Get(),
                          D2D1::RectF(62, 18, sideW - 12, 42), bText.Get());
         g_sRt->DrawTextW(ver.c_str(), (UINT32)ver.size(), g_fSmall.Get(),
@@ -481,8 +481,15 @@ void DrawSettingsUi(HWND hwnd) {
             {L"10", L"10s Idle"}
         });
         drawToggle(Tr(L"Reveal When Cursor Hits Top Edge", L"\u0646\u0645\u0627\u06CC\u0634 \u0628\u0627 \u0628\u0631\u062F\u0646 \u0645\u0648\u0633 \u0628\u0647 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647"),
-                   Tr(L"Slide the hidden island smoothly down whenever your cursor reaches the top center edge", L"\u0647\u0631 \u0648\u0642\u062A \u0645\u0648\u0633 \u0628\u0647 \u0644\u0628\u0647 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647 \u0628\u0631\u0648\u062F \u0627\u06CC\u0644\u0646\u062F \u0646\u0631\u0645 \u067E\u0627\u06CC\u06CC\u0646 \u0645\u06CC\u200C\u0622\u06CC\u062F"),
+                   Tr(L"Slide the hidden island smoothly down when resting at the top edge", L"\u0647\u0631 \u0648\u0642\u062A \u0645\u0648\u0633 \u0631\u0648\u06CC \u0644\u0628\u0647 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647 \u0645\u06A9\u062B \u06A9\u0646\u062F \u0627\u06CC\u0644\u0646\u062F \u0646\u0631\u0645 \u067E\u0627\u06CC\u06CC\u0646 \u0645\u06CC\u200C\u0622\u06CC\u062F"),
                    L"Behavior.UnhideOnHover");
+        drawChoices(Tr(L"Top-Edge Hover Delay (Prevents Accidental Popups)", L"\u062A\u0627\u062E\u06CC\u0631 \u0642\u0628\u0644 \u0627\u0632 \u0628\u0627\u0632 \u0634\u062F\u0646 (\u062C\u0644\u0648\u06AF\u06CC\u0631\u06CC \u0627\u0632 \u0628\u0627\u0632 \u0634\u062F\u0646 \u062A\u0635\u0627\u062F\u0641\u06CC)"),
+                    L"Behavior.UnhideHoverDelayMs", {
+            {L"250", L"250 ms"},
+            {L"500", L"500 ms"},
+            {L"750", L"750 ms"},
+            {L"1000", L"1.0 s"}
+        });
         drawChoices(Tr(L"Island Shape Style", L"\u0641\u0631\u0645 \u0627\u06CC\u0644\u0646\u062F"), L"Appearance.ShapeStyle", {
             {L"default",   L"iPhone Pill"},
             {L"notch",     L"MacBook Notch"},
@@ -700,15 +707,19 @@ void DrawSettingsUi(HWND hwnd) {
     // === TAB 4: System & Updates ===
     else if (g_activeTab == 4) {
         drawHeader(Tr(L"System, Updates & About", L"\u0633\u06CC\u0633\u062A\u0645\u060C \u0622\u067E\u062F\u06CC\u062A \u0648 \u062F\u0631\u0628\u0627\u0631\u0647"),
-                   Tr(L"Notchly v2.2.0 — Pure Native C++ / Direct2D Engine (MIT License).",
-                      L"Notchly v2.2.0 — \u0645\u0648\u062A\u0648\u0631 \u0646\u06CC\u062A\u06CC\u0648 C++ / Direct2D (\u0644\u0627\u06CC\u0633\u0646\u0633 MIT)."));
+                   Tr(L"Notchly v2.3.0 — Pure Native C++ / Direct2D Engine (MIT License).",
+                      L"Notchly v2.3.0 — \u0645\u0648\u062A\u0648\u0631 \u0646\u06CC\u062A\u06CC\u0648 C++ / Direct2D (\u0644\u0627\u06CC\u0633\u0646\u0633 MIT)."));
         drawToggle(Tr(L"Launch at Windows Startup", L"\u0627\u062C\u0631\u0627\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u0628\u0627 \u0648\u06CC\u0646\u062F\u0648\u0632"),
                    Tr(L"Start Notchly automatically whenever you sign in", L"\u0627\u062C\u0631\u0627\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u067E\u0633 \u0627\u0632 \u0631\u0648\u0634\u0646 \u0634\u062F\u0646 \u0633\u06CC\u0633\u062A\u0645"),
                    L"Notchly.LaunchAtStartup", true);
         drawToggle(Tr(L"Auto-Check GitHub Updates", L"\u0628\u0631\u0631\u0633\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u0622\u067E\u062F\u06CC\u062A\u200C\u0647\u0627"),
                    Tr(L"Check AmirAbbas8585/Notchly releases silently on launch", L"\u0686\u06A9 \u06A9\u0631\u062F\u0646 \u062E\u0648\u062F\u06A9\u0627\u0631 \u0646\u0633\u062E\u0647\u200C\u0647\u0627\u06CC \u062C\u062F\u06CC\u062F \u062F\u0631 \u06AF\u06CC\u062A\u200C\u0647\u0627\u0628"),
                    L"Notchly.AutoCheckUpdates");
+        drawToggle(Tr(L"Silent Auto-Install Updates", L"\u0646\u0635\u0628 \u062E\u0648\u062F\u06A9\u0627\u0631 \u0648 \u0633\u0627\u06CC\u0644\u0646\u062A \u0622\u067E\u062F\u06CC\u062A\u200C\u0647\u0627"),
+                   Tr(L"Download & install new versions automatically in background without opening browser", L"\u062F\u0627\u0646\u0644\u0648\u062F \u0648 \u0646\u0635\u0628 \u062E\u0648\u062F\u06A9\u0627\u0631 \u0646\u0633\u062E\u0647 \u062C\u062F\u06CC\u062F \u0628\u062F\u0648\u0646 \u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u0635\u0641\u062D\u0647 \u062F\u0627\u0646\u0644\u0648\u062F"),
+                   L"Notchly.SilentAutoUpdate");
         drawActionBtn(Tr(L"Check for Updates Now", L"\u0628\u0631\u0631\u0633\u06CC \u0622\u067E\u062F\u06CC\u062A \u0627\u0644\u0627\u0646"), L"check_update", true);
+        drawActionBtn(Tr(L"Send Test Notification to Island", L"\u0627\u0631\u0633\u0627\u0644 \u0646\u0648\u062A\u06CC\u0641\u06CC\u06A9\u06CC\u0634\u0646 \u062A\u0633\u062A\u06CC \u0631\u0648\u06CC \u0627\u06CC\u0644\u0646\u062F"), L"test_notif");
         drawActionBtn(Tr(L"Open Quick Notes File", L"\u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u0641\u0627\u06CC\u0644 \u06CC\u0627\u062F\u062F\u0627\u0634\u062A\u200C\u0647\u0627"), L"open_notes");
         drawActionBtn(Tr(L"Open Settings Folder (%APPDATA%\\Notchly)", L"\u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u067E\u0648\u0634\u0647 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A"), L"open_folder");
         drawActionBtn(Tr(L"Open GitHub Repository", L"\u0635\u0641\u062D\u0647 \u06AF\u06CC\u062A\u200C\u0647\u0627\u0628 Notchly"), L"open_github");
@@ -831,6 +842,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         NotchlyApp_ApplyAllSettings();
                     } else if (h.kind == 6) {
                         if (h.key == L"check_update") NotchlyApp_CheckForUpdatesAsync(false);
+                        else if (h.key == L"test_notif") NotchlyIsland_NotifyToast(L"Notchly", IsPersianUi() ? L"\u0646\u0648\u062A\u06CC\u0641\u06CC\u06A9\u06CC\u0634\u0646 \u062A\u0633\u062A\u06CC \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0646\u0645\u0627\u06CC\u0634 \u062F\u0627\u062F\u0647 \u0634\u062F!" : L"Test notification works!");
                         else if (h.key == L"open_notes") NotchlyNotes_OpenQuickAddDialog(hwnd);
                         else if (h.key == L"open_folder") ShellExecuteW(hwnd, L"open", NotchlyStore::GetStorageDir().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                         else if (h.key == L"open_github") ShellExecuteW(hwnd, L"open", L"https://github.com/AmirAbbas8585/Notchly", nullptr, nullptr, SW_SHOWNORMAL);

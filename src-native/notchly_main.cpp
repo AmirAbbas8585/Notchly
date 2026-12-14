@@ -144,8 +144,65 @@ static std::string ExtractJsonField(const std::string& json, const std::string& 
     return json.substr(p + 1, end - p - 1);
 }
 
+static bool DownloadFileWinHttp(const std::wstring& url, const std::wstring& destPath) {
+    URL_COMPONENTSW uc{};
+    uc.dwStructSize = sizeof(uc);
+    wchar_t host[256] = {};
+    wchar_t path[1024] = {};
+    uc.lpszHostName = host; uc.dwHostNameLength = ARRAYSIZE(host);
+    uc.lpszUrlPath = path;  uc.dwUrlPathLength = ARRAYSIZE(path);
+    if (!WinHttpCrackUrl(url.c_str(), (DWORD)url.size(), 0, &uc)) return false;
+
+    HINTERNET hSess = WinHttpOpen(L"Notchly/2.3.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    if (!hSess) return false;
+    WinHttpSetTimeouts(hSess, 8000, 10000, 10000, 30000);
+
+    bool ok = false;
+    HINTERNET hConn = WinHttpConnect(hSess, host, uc.nPort ? uc.nPort : INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (hConn) {
+        DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+        HINTERNET hReq = WinHttpOpenRequest(hConn, L"GET", path, nullptr,
+                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+        if (hReq) {
+            DWORD redir = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+            WinHttpSetOption(hReq, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir));
+            if (WinHttpSendRequest(hReq, nullptr, 0, nullptr, 0, 0, 0) &&
+                WinHttpReceiveResponse(hReq, nullptr)) {
+                DWORD status = 0, ssz = sizeof(status);
+                WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                    WINHTTP_HEADER_NAME_BY_INDEX, &status, &ssz, WINHTTP_NO_HEADER_INDEX);
+                if (status == 200) {
+                    std::ofstream ofs(destPath, std::ios::binary | std::ios::trunc);
+                    if (ofs.is_open()) {
+                        size_t totalBytes = 0;
+                        char magic[2] = {};
+                        DWORD avail = 0;
+                        while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
+                            std::string chunk(avail, '\0');
+                            DWORD read = 0;
+                            if (WinHttpReadData(hReq, chunk.data(), avail, &read) && read > 0) {
+                                if (totalBytes == 0 && read >= 2) { magic[0] = chunk[0]; magic[1] = chunk[1]; }
+                                ofs.write(chunk.data(), read);
+                                totalBytes += read;
+                            } else break;
+                        }
+                        ofs.close();
+                        // Verify valid Windows PE executable ('MZ') and > 100 KB
+                        ok = (totalBytes > 100 * 1024 && magic[0] == 'M' && magic[1] == 'Z');
+                    }
+                }
+            }
+            WinHttpCloseHandle(hReq);
+        }
+        WinHttpCloseHandle(hConn);
+    }
+    WinHttpCloseHandle(hSess);
+    if (!ok) DeleteFileW(destPath.c_str());
+    return ok;
+}
+
 void RunUpdateCheck(bool silent) {
-    HINTERNET hSess = WinHttpOpen(L"Notchly/2.0.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    HINTERNET hSess = WinHttpOpen(L"Notchly/2.3.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSess) { g_updateInFlight = false; return; }
 
     std::string body;
@@ -172,15 +229,36 @@ void RunUpdateCheck(bool silent) {
     WinHttpCloseHandle(hSess);
 
     std::string tag = ExtractJsonField(body, "tag_name");
-    if (!tag.empty() && IsNewerVersion(tag, "2.2.0")) {
-        std::wstring msg = L"A new version of Notchly (" + NotchlyStore::Utf8ToWide(tag) +
-                           L") is available on GitHub!\n\nOpen the release page to download it now?";
-        if (MessageBoxW(nullptr, msg.c_str(), L"Notchly Update Available", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-            std::wstring url = L"https://github.com/AmirAbbas8585/Notchly/releases/tag/" + NotchlyStore::Utf8ToWide(tag);
-            ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (!tag.empty() && IsNewerVersion(tag, "2.3.0")) {
+        const bool silentAutoInstall = (NotchlyStore::GetInt(L"Notchly.SilentAutoUpdate", 1) != 0);
+        bool proceed = silent && silentAutoInstall;
+        if (!proceed) {
+            std::wstring msg = L"Notchly " + NotchlyStore::Utf8ToWide(tag) +
+                               L" is available!\n\nDownload and install automatically now?";
+            proceed = (MessageBoxW(nullptr, msg.c_str(), L"Notchly Auto-Update", MB_YESNO | MB_ICONINFORMATION) == IDYES);
+        }
+        if (proceed) {
+            wchar_t tempDir[MAX_PATH] = {};
+            GetTempPathW(ARRAYSIZE(tempDir), tempDir);
+            std::wstring setupPath = std::wstring(tempDir) + L"Notchly-Update-Setup.exe";
+            std::wstring dlUrl = L"https://github.com/AmirAbbas8585/Notchly/releases/download/" +
+                                 NotchlyStore::Utf8ToWide(tag) + L"/Notchly-Setup.exe";
+            if (DownloadFileWinHttp(dlUrl, setupPath)) {
+                // Launch silent NSIS installer (/S) which cleanly updates Notchly.exe and relaunches automatically
+                HINSTANCE hRes = ShellExecuteW(nullptr, L"open", setupPath.c_str(), L"/S", nullptr, SW_HIDE);
+                if (reinterpret_cast<INT_PTR>(hRes) > 32) {
+                    NotchlyApp_RequestExit();
+                    g_updateInFlight = false;
+                    return;
+                }
+            }
+            if (!silent) {
+                MessageBoxW(nullptr, L"Automatic download failed. Please check your internet connection and try again.",
+                            L"Notchly Auto-Update", MB_OK | MB_ICONWARNING);
+            }
         }
     } else if (!silent) {
-        MessageBoxW(nullptr, L"You are running the latest version of Notchly (v2.2.0).",
+        MessageBoxW(nullptr, L"You are running the latest version of Notchly (v2.3.0).",
                     L"Notchly — Up to Date", MB_OK | MB_ICONINFORMATION);
     }
     g_updateInFlight = false;

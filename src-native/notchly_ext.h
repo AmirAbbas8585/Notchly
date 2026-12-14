@@ -7,7 +7,7 @@
 // ============================================================================
 // Notchly v2.0 Cross-Module Interface
 // ============================================================================
-constexpr wchar_t kNotchlyVersion[] = L"2.2.0";
+constexpr wchar_t kNotchlyVersion[] = L"2.3.0";
 constexpr wchar_t kNotchlyGithubRepo[] = L"AmirAbbas8585/Notchly";
 
 // Island Engine (notchly_island.cpp)
