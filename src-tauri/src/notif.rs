@@ -289,48 +289,74 @@ fn topmost_tool_windows(pids: &[u32]) -> Vec<(HWND, RECT)> {
 }
 
 // ---------------------------------------------------------------- the stored toast (read-only, through the system's own sqlite)
-fn toast_payload(id: i64) -> Option<String> {
-    type Open = unsafe extern "system" fn(*const u8, *mut *mut c_void, i32, *const c_void) -> i32;
-    type Close = unsafe extern "system" fn(*mut c_void) -> i32;
-    type Prepare = unsafe extern "system" fn(*mut c_void, *const u8, i32, *mut *mut c_void, *mut c_void) -> i32;
-    type Step = unsafe extern "system" fn(*mut c_void) -> i32;
-    type Blob = unsafe extern "system" fn(*mut c_void, i32) -> *const u8;
-    type Bytes = unsafe extern "system" fn(*mut c_void, i32) -> i32;
-    unsafe {
-        let lib = LoadLibraryW(w!("winsqlite3.dll")).ok()?;
-        macro_rules! sym {
-            ($name:literal, $t:ty) => {
-                std::mem::transmute::<_, $t>(GetProcAddress(lib, PCSTR(concat!($name, "\0").as_ptr()))?)
-            };
-        }
-        let open: Open = sym!("sqlite3_open_v2", Open);
-        let close: Close = sym!("sqlite3_close", Close);
-        let prepare: Prepare = sym!("sqlite3_prepare_v2", Prepare);
-        let step: Step = sym!("sqlite3_step", Step);
-        let finalize: Close = sym!("sqlite3_finalize", Close);
-        let blob: Blob = sym!("sqlite3_column_blob", Blob);
-        let bytes: Bytes = sym!("sqlite3_column_bytes", Bytes);
+struct SqliteApi {
+    open: unsafe extern "system" fn(*const u8, *mut *mut c_void, i32, *const c_void) -> i32,
+    close: unsafe extern "system" fn(*mut c_void) -> i32,
+    prepare: unsafe extern "system" fn(*mut c_void, *const u8, i32, *mut *mut c_void, *mut c_void) -> i32,
+    step: unsafe extern "system" fn(*mut c_void) -> i32,
+    finalize: unsafe extern "system" fn(*mut c_void) -> i32,
+    blob: unsafe extern "system" fn(*mut c_void, i32) -> *const u8,
+    bytes: unsafe extern "system" fn(*mut c_void, i32) -> i32,
+}
+static SQLITE: OnceLock<Option<SqliteApi>> = OnceLock::new();
 
-        let file = format!("{}\\Microsoft\\Windows\\Notifications\\wpndatabase.db\0", std::env::var("LOCALAPPDATA").ok()?);
-        let mut db = std::ptr::null_mut();
-        if open(file.as_ptr(), &mut db, 1, std::ptr::null()) != 0 {
-            close(db);
-            return None;
-        }
-        let sql = format!("select Payload from Notification where Id={id}\0");
-        let mut st = std::ptr::null_mut();
-        let mut res = None;
-        if prepare(db, sql.as_ptr(), -1, &mut st, std::ptr::null_mut()) == 0 {
-            if step(st) == 100 {
-                let (p, n) = (blob(st, 0), bytes(st, 0));
-                if !p.is_null() && n > 0 {
-                    res = Some(String::from_utf8_lossy(std::slice::from_raw_parts(p, n as usize)).into_owned());
-                }
+fn sqlite() -> Option<&'static SqliteApi> {
+    SQLITE
+        .get_or_init(|| unsafe {
+            let lib = LoadLibraryW(w!("winsqlite3.dll")).ok()?;
+            macro_rules! sym {
+                ($name:literal, $t:ty) => {
+                    std::mem::transmute::<_, $t>(GetProcAddress(lib, PCSTR(concat!($name, "\0").as_ptr()))?)
+                };
             }
-            finalize(st);
+            Some(SqliteApi {
+                open: sym!("sqlite3_open_v2", _),
+                close: sym!("sqlite3_close", _),
+                prepare: sym!("sqlite3_prepare_v2", _),
+                step: sym!("sqlite3_step", _),
+                finalize: sym!("sqlite3_finalize", _),
+                blob: sym!("sqlite3_column_blob", _),
+                bytes: sym!("sqlite3_column_bytes", _),
+            })
+        })
+        .as_ref()
+}
+
+fn toast_payload(id: i64) -> Option<String> {
+    let api = sqlite()?;
+    let base = std::env::var("LOCALAPPDATA").ok()?.replace('\\', "/");
+    // SQLITE_OPEN_READONLY (1) | SQLITE_OPEN_URI (0x40) — try read-only first, then immutable fallback for Win11 WAL locks
+    let uris = [
+        format!("file:///{base}/Microsoft/Windows/Notifications/wpndatabase.db?mode=ro\0"),
+        format!("file:///{base}/Microsoft/Windows/Notifications/wpndatabase.db?mode=ro&immutable=1\0"),
+    ];
+    unsafe {
+        for uri in &uris {
+            let mut db = std::ptr::null_mut();
+            if (api.open)(uri.as_ptr(), &mut db, 1 | 0x40, std::ptr::null()) != 0 {
+                if !db.is_null() {
+                    (api.close)(db);
+                }
+                continue;
+            }
+            let sql = format!("select Payload from Notification where Id={id}\0");
+            let mut st = std::ptr::null_mut();
+            let mut res = None;
+            if (api.prepare)(db, sql.as_ptr(), -1, &mut st, std::ptr::null_mut()) == 0 {
+                if (api.step)(st) == 100 {
+                    let (p, n) = ((api.blob)(st, 0), (api.bytes)(st, 0));
+                    if !p.is_null() && n > 0 {
+                        res = Some(String::from_utf8_lossy(std::slice::from_raw_parts(p, n as usize)).into_owned());
+                    }
+                }
+                (api.finalize)(st);
+            }
+            (api.close)(db);
+            if res.is_some() {
+                return res;
+            }
         }
-        close(db);
-        res
+        None
     }
 }
 

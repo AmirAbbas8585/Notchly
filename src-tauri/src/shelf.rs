@@ -10,7 +10,6 @@ use serde_json::{json, Value};
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2};
 use webview2_com::WebMessageReceivedEventHandler;
 use windows::core::{Interface, HSTRING, PWSTR};
-use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::Urlmon::URLDownloadToFileW;
 use windows::Win32::System::Com::{IBindCtx, IDataObject};
@@ -347,7 +346,12 @@ pub fn start_downloads() {
                             return; // a placeholder, not the finished file
                         }
                         let path = full.to_string_lossy().to_string();
-                        FINISHED.lock().unwrap().get_or_insert_with(HashSet::new).insert(path.clone());
+                        let mut fin = FINISHED.lock().unwrap();
+                        let set = fin.get_or_insert_with(HashSet::new);
+                        if set.len() > 200 {
+                            set.clear();
+                        }
+                        set.insert(path.clone());
                         let name = full.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                         sys::emit("download", json!({ "path": path, "name": name, "size": fmt_size(meta.len()), "icon": sys::file_icon_b64(&path), "risky": ext_in(&name, &RISKY_EXT) }));
                     });

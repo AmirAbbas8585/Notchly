@@ -1,5 +1,8 @@
-// One background thread watches everything that changes slowly: the media session, notifications, volume,
-// what sits under the island, the clipboard and Bluetooth. Commands from the page are run on the same thread.
+// Decoupled background workers:
+// 1. Fast thread (volume, cover/fullscreen/foreground title, clipboard) — never stalled by WinRT waits
+// 2. Media thread (SMTC transport controls & track polling)
+// 3. Notifications thread (Windows toast listener + Telegram popups)
+// 4. Bluetooth thread (device connection watcher)
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
@@ -9,14 +12,13 @@ use serde_json::json;
 use windows::Devices::Bluetooth::{BluetoothConnectionStatus, BluetoothDevice, BluetoothLEDevice};
 use windows::Devices::Enumeration::DeviceInformation;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::media::{wait, Media};
 use crate::notif::Notifs;
-use crate::{audio, clip, sys};
+use crate::{audio, clip, hit, sys};
 
 pub enum Cmd {
     Toggle,
@@ -29,15 +31,79 @@ pub enum Cmd {
     ClearAll,
     Act(String, String),
 }
-static TX: OnceLock<Mutex<Sender<Cmd>>> = OnceLock::new();
+
+enum FastCmd {
+    Vol(f32),
+    Mute,
+}
+enum MediaCmd {
+    Toggle,
+    Next,
+    Prev,
+    Seek(i64),
+}
+enum NotifCmd {
+    Dismiss(u32),
+    ClearAll,
+    Act(String, String),
+}
+
+static FAST_TX: OnceLock<Mutex<Sender<FastCmd>>> = OnceLock::new();
+static MEDIA_TX: OnceLock<Mutex<Sender<MediaCmd>>> = OnceLock::new();
+static NOTIF_TX: OnceLock<Mutex<Sender<NotifCmd>>> = OnceLock::new();
+
 pub fn send(c: Cmd) {
-    if let Some(tx) = TX.get() {
-        let _ = tx.lock().unwrap().send(c);
+    match c {
+        Cmd::Vol(v) => {
+            if let Some(tx) = FAST_TX.get() {
+                let _ = tx.lock().unwrap().send(FastCmd::Vol(v));
+            }
+        }
+        Cmd::Mute => {
+            if let Some(tx) = FAST_TX.get() {
+                let _ = tx.lock().unwrap().send(FastCmd::Mute);
+            }
+        }
+        Cmd::Toggle => {
+            if let Some(tx) = MEDIA_TX.get() {
+                let _ = tx.lock().unwrap().send(MediaCmd::Toggle);
+            }
+        }
+        Cmd::Next => {
+            if let Some(tx) = MEDIA_TX.get() {
+                let _ = tx.lock().unwrap().send(MediaCmd::Next);
+            }
+        }
+        Cmd::Prev => {
+            if let Some(tx) = MEDIA_TX.get() {
+                let _ = tx.lock().unwrap().send(MediaCmd::Prev);
+            }
+        }
+        Cmd::Seek(ms) => {
+            if let Some(tx) = MEDIA_TX.get() {
+                let _ = tx.lock().unwrap().send(MediaCmd::Seek(ms));
+            }
+        }
+        Cmd::Dismiss(id) => {
+            if let Some(tx) = NOTIF_TX.get() {
+                let _ = tx.lock().unwrap().send(NotifCmd::Dismiss(id));
+            }
+        }
+        Cmd::ClearAll => {
+            if let Some(tx) = NOTIF_TX.get() {
+                let _ = tx.lock().unwrap().send(NotifCmd::ClearAll);
+            }
+        }
+        Cmd::Act(id, aumid) => {
+            if let Some(tx) = NOTIF_TX.get() {
+                let _ = tx.lock().unwrap().send(NotifCmd::Act(id, aumid));
+            }
+        }
     }
 }
 
-// ---------------------------------------------------------------- is an app window sitting where the island lives?
-/// 1 = an app window, 0 = bare desktop, -1 = the island itself (unknown)
+// ---------------------------------------------------------------- window & fullscreen detection
+/// 1 = an app window sits under the island, 0 = bare desktop, -1 = the island itself
 unsafe fn cover_state(me: u32) -> i32 {
     let h = sys::hwnd();
     let r = sys::rect_of(h);
@@ -54,7 +120,8 @@ unsafe fn cover_state(me: u32) -> i32 {
     let c = sys::class_of(root);
     if c == "Progman" || c == "WorkerW" { 0 } else { 1 }
 }
-/// true when the active window fills the whole primary screen (a movie, a game, a presentation)
+
+/// true when the active window fills the entire target monitor where Notchly sits
 unsafe fn foreground_fullscreen(me: u32) -> bool {
     let h = GetForegroundWindow();
     if h.0.is_null() || sys::pid_of(h) == me {
@@ -65,13 +132,10 @@ unsafe fn foreground_fullscreen(me: u32) -> bool {
         return false;
     }
     let r = sys::rect_of(h);
-    let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-    if !GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool() || mi.dwFlags & 1 == 0 {
-        return false; // the island lives on the primary screen only
-    }
-    let m = mi.rcMonitor;
+    let m = hit::target_monitor_rect();
     r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
 }
+
 unsafe fn foreground_title(me: u32) -> String {
     let h = GetForegroundWindow();
     if h.0.is_null() || sys::pid_of(h) == me {
@@ -82,7 +146,7 @@ unsafe fn foreground_title(me: u32) -> String {
     if n > 0 { String::from_utf16_lossy(&buf[..n as usize]) } else { String::new() }
 }
 
-// ---------------------------------------------------------------- Bluetooth devices connecting / disconnecting
+// ---------------------------------------------------------------- Bluetooth watcher
 struct Bluetooth {
     selectors: Vec<windows::core::HSTRING>,
     now: Option<HashSet<String>>,
@@ -92,7 +156,13 @@ struct Bluetooth {
 impl Bluetooth {
     fn new() -> Self {
         let c = BluetoothConnectionStatus::Connected;
-        let selectors = [BluetoothDevice::GetDeviceSelectorFromConnectionStatus(c), BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(c)].into_iter().flatten().collect();
+        let selectors = [
+            BluetoothDevice::GetDeviceSelectorFromConnectionStatus(c),
+            BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(c),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         Self { selectors, now: None, last: None, said: HashMap::new() }
     }
     fn poll(&mut self) {
@@ -107,9 +177,8 @@ impl Bluetooth {
                 }
             }
         }
-        // a change counts once two polls in a row agree (radios flap), and each device speaks at most once a minute
         if let (Some(last), Some(now)) = (&self.last, &mut self.now) {
-            let mut say = |said: &mut HashMap<String, Instant>, name: &str, on: bool| {
+            let say = |said: &mut HashMap<String, Instant>, name: &str, on: bool| {
                 if said.get(name).is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {
                     said.insert(name.to_string(), Instant::now());
                     sys::helper(json!({ "t": "bt", "name": name, "on": on }));
@@ -117,38 +186,38 @@ impl Bluetooth {
             };
             for k in &set {
                 if last.contains(k) && !now.contains(k) {
-                    say(&mut self.said, k, true);
                     now.insert(k.clone());
+                    say(&mut self.said, k, true);
                 }
             }
-            for k in now.clone() {
-                if !set.contains(&k) && !last.contains(&k) {
-                    say(&mut self.said, &k, false);
-                    now.remove(&k);
-                }
+            let gone: Vec<String> = now.iter().filter(|k| !set.contains(*k) && !last.contains(*k)).cloned().collect();
+            for k in gone {
+                now.remove(&k);
+                say(&mut self.said, &k, false);
             }
-        }
-        if self.now.is_none() {
-            self.now = Some(set.clone()); // first scan: what is connected right now
+        } else {
+            self.now = Some(set.clone());
         }
         self.last = Some(set);
     }
 }
 
 pub fn start() {
-    let (tx, rx) = mpsc::channel::<Cmd>();
-    let _ = TX.set(Mutex::new(tx));
+    let (fast_tx, fast_rx) = mpsc::channel::<FastCmd>();
+    let (media_tx, media_rx) = mpsc::channel::<MediaCmd>();
+    let (notif_tx, notif_rx) = mpsc::channel::<NotifCmd>();
+    let _ = FAST_TX.set(Mutex::new(fast_tx));
+    let _ = MEDIA_TX.set(Mutex::new(media_tx));
+    let _ = NOTIF_TX.set(Mutex::new(notif_tx));
+
+    // 1. Fast loop: volume, cover/fullscreen/fgTitle, clipboard
     std::thread::spawn(move || unsafe {
         let _ = RoInitialize(RO_INIT_MULTITHREADED);
         let me = std::process::id();
-        let mut media = Media::new();
-        let mut notifs = Notifs::new();
-        let mut bt = Bluetooth::new();
         let mut last_vol = String::new();
         let mut clip_seq = clip::sequence();
         let (mut cover_sent, mut cover_last) = (-1, -1);
         let mut fg_sent = String::new();
-        let start = Instant::now();
         let mut due: HashMap<&str, Instant> = HashMap::new();
         let mut every = |name: &'static str, ms: u64| -> bool {
             let now = Instant::now();
@@ -160,7 +229,7 @@ pub fn start() {
                 false
             }
         };
-        let mut volume = |force: bool, last: &mut String| {
+        let report_vol = |force: bool, last: &mut String| {
             if let Some((v, m)) = audio::volume() {
                 let level = (v * 100.0).round() / 100.0;
                 let k = format!("{level}|{m}");
@@ -170,63 +239,40 @@ pub fn start() {
                 }
             }
         };
+        report_vol(true, &mut last_vol);
+
         loop {
-            // commands: drain everything that is waiting; of several queued volume changes only the newest matters
             let mut cmds = Vec::new();
-            match rx.recv_timeout(Duration::from_millis(100)) {
+            match fast_rx.recv_timeout(Duration::from_millis(50)) {
                 Ok(c) => {
                     cmds.push(c);
-                    while cmds.len() < 50 {
-                        match rx.try_recv() {
-                            Ok(c) => cmds.push(c),
-                            Err(_) => break,
-                        }
+                    while let Ok(c) = fast_rx.try_recv() {
+                        cmds.push(c);
                     }
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
             if !cmds.is_empty() {
-                let last_v = cmds.iter().rposition(|c| matches!(c, Cmd::Vol(_)));
+                let last_v = cmds.iter().rposition(|c| matches!(c, FastCmd::Vol(_)));
                 for (i, c) in cmds.into_iter().enumerate() {
                     match c {
-                        Cmd::Toggle => media.toggle(),
-                        Cmd::Next => media.next(),
-                        Cmd::Prev => media.prev(),
-                        Cmd::Vol(v) => {
-                            if Some(i) == last_v {
-                                audio::set_volume(v)
-                            }
-                        }
-                        Cmd::Mute => audio::toggle_mute(),
-                        Cmd::Seek(ms) => media.seek(ms),
-                        Cmd::Dismiss(id) => notifs.dismiss(id),
-                        Cmd::ClearAll => notifs.clear_all(),
-                        Cmd::Act(id, aumid) => notifs.activate(&id, &aumid),
+                        FastCmd::Vol(v) if Some(i) == last_v => audio::set_volume(v),
+                        FastCmd::Mute => audio::toggle_mute(),
+                        _ => {}
                     }
                 }
-                media.poll();
-                volume(false, &mut last_vol);
+                report_vol(false, &mut last_vol);
             }
-            if every("media", 500) {
-                media.poll();
+            if every("vol", 350) {
+                report_vol(false, &mut last_vol);
             }
-            if every("notif", 1000) {
-                notifs.poll();
-            }
-            if every("vol", 400) {
-                volume(false, &mut last_vol);
-            }
-            if every("telegram", 500) {
-                notifs.poll_telegram();
-            }
-            if every("cover", 300) {
+            if every("cover", 280) {
                 let s = cover_state(me);
                 if s >= 0 {
                     let full = foreground_fullscreen(me);
                     let fg_title = foreground_title(me);
                     let s = s + if full { 10 } else { 0 };
-                    // report only once the state has been stable for two polls, or when foreground window title changes
                     if (s == cover_last && s != cover_sent) || fg_title != fg_sent {
                         cover_sent = s;
                         fg_sent = fg_title.clone();
@@ -235,16 +281,99 @@ pub fn start() {
                     cover_last = s;
                 }
             }
-            if every("clip", 300) {
+            if every("clip", 280) {
                 let n = clip::sequence();
                 if n != clip_seq {
                     clip_seq = n;
                     clip::changed();
                 }
             }
-            if start.elapsed() > Duration::from_secs(2) && every("bt", 3000) {
-                bt.poll();
+        }
+    });
+
+    // 2. Media worker (isolated from cover/volume/notifications)
+    std::thread::spawn(move || unsafe {
+        let _ = RoInitialize(RO_INIT_MULTITHREADED);
+        let mut media = Media::new();
+        media.poll();
+        let mut next_poll = Instant::now() + Duration::from_millis(500);
+        loop {
+            let wait_for = next_poll.saturating_duration_since(Instant::now()).min(Duration::from_millis(120));
+            let mut cmds = Vec::new();
+            match media_rx.recv_timeout(wait_for) {
+                Ok(c) => {
+                    cmds.push(c);
+                    while let Ok(c) = media_rx.try_recv() {
+                        cmds.push(c);
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
             }
+            if !cmds.is_empty() {
+                for c in cmds {
+                    match c {
+                        MediaCmd::Toggle => media.toggle(),
+                        MediaCmd::Next => media.next(),
+                        MediaCmd::Prev => media.prev(),
+                        MediaCmd::Seek(ms) => media.seek(ms),
+                    }
+                }
+                media.poll();
+                next_poll = Instant::now() + Duration::from_millis(450);
+            } else if Instant::now() >= next_poll {
+                media.poll();
+                next_poll = Instant::now() + Duration::from_millis(500);
+            }
+        }
+    });
+
+    // 3. Notifications worker (toast listener + Telegram popups)
+    std::thread::spawn(move || unsafe {
+        let _ = RoInitialize(RO_INIT_MULTITHREADED);
+        let mut notifs = Notifs::new();
+        notifs.poll();
+        let mut next_toast = Instant::now() + Duration::from_millis(900);
+        let mut next_tg = Instant::now() + Duration::from_millis(500);
+        loop {
+            let mut cmds = Vec::new();
+            match notif_rx.recv_timeout(Duration::from_millis(120)) {
+                Ok(c) => {
+                    cmds.push(c);
+                    while let Ok(c) = notif_rx.try_recv() {
+                        cmds.push(c);
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+            for c in cmds {
+                match c {
+                    NotifCmd::Dismiss(id) => notifs.dismiss(id),
+                    NotifCmd::ClearAll => notifs.clear_all(),
+                    NotifCmd::Act(id, aumid) => notifs.activate(&id, &aumid),
+                }
+            }
+            let now = Instant::now();
+            if now >= next_toast {
+                notifs.poll();
+                next_toast = Instant::now() + Duration::from_millis(950);
+            }
+            if now >= next_tg {
+                notifs.poll_telegram();
+                next_tg = Instant::now() + Duration::from_millis(550);
+            }
+        }
+    });
+
+    // 4. Bluetooth watcher (completely isolated so slow WinRT device enum never blocks anything)
+    std::thread::spawn(|| unsafe {
+        let _ = RoInitialize(RO_INIT_MULTITHREADED);
+        std::thread::sleep(Duration::from_secs(3));
+        let mut bt = Bluetooth::new();
+        loop {
+            bt.poll();
+            std::thread::sleep(Duration::from_secs(4));
         }
     });
 }

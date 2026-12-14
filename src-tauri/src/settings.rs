@@ -13,14 +13,17 @@ static SETTINGS: Mutex<Option<Map<String, Value>>> = Mutex::new(None);
 const THEMES: [&str; 14] = ["none", "black", "sky", "nebula", "crystal", "ember", "reactor", "venom", "cloud", "water", "lava", "ice", "crimson", "cyber"];
 const STYLES: [&str; 4] = ["iphone", "glass", "minimal", "neon"];
 const LANGS: [&str; 3] = ["en", "fa", "fingilish"];
-const BOOLS: [&str; 13] = ["autoUpdate", "musicReact", "smartMode", "smartCopy", "autoHide", "hideVideo", "copyPreview", "clipHistory", "deviceAlerts", "downloadAlerts", "shelf", "visuals", "noteHotkey"];
+const BOOLS: [&str; 14] = ["autoUpdate", "musicReact", "smartMode", "smartCopy", "autoHide", "hideVideo", "keepMusicVisible", "copyPreview", "clipHistory", "deviceAlerts", "downloadAlerts", "shelf", "visuals", "noteHotkey"];
 const CALENDARS: [&str; 4] = ["gregorian", "shamsi", "shamsi-fa", "both"];
 
 fn defaults() -> Map<String, Value> {
     json!({
-        "autoHide": true, "dndHint": false, "toured": false, "calendar": "gregorian", "hideVideo": true,
+        "autoHide": true, "dndHint": false, "toured": false, "calendar": "gregorian", "hideVideo": true, "keepMusicVisible": false,
         "copyPreview": true, "clipHistory": true, "deviceAlerts": true, "downloadAlerts": true, "shelf": true, "visuals": true,
         "notifSeconds": 4,
+        "monitor": -1,
+        "offsetY": 0,
+        "scale": 1.0,
         "face": "eyes",
         "noteHotkey": true,
         "lang": "en",
@@ -65,7 +68,7 @@ pub fn load() {
 }
 fn save() {
     let text = with(|m| serde_json::to_string(m).unwrap_or_default());
-    let _ = std::fs::write(file(), text);
+    sys::write_atomic(&file(), text.as_bytes());
 }
 pub fn get(key: &str) -> Value {
     with(|m| m.get(key).cloned().unwrap_or(Value::Null))
@@ -140,15 +143,38 @@ pub fn apply(key: &str, value: &Value) {
             if let Some(n) = value.as_f64().map(|n| n.round() as i64).filter(|n| (760..=2400).contains(n)) {
                 put(key, n.into());
             }
+            return; // silent geometry persistence — never pop down the island
         }
         "settingsH" => {
             if let Some(n) = value.as_f64().map(|n| n.round() as i64).filter(|n| (540..=1600).contains(n)) {
                 put(key, n.into());
             }
+            return;
+        }
+        "monitor" => {
+            if let Some(n) = value.as_f64().map(|n| n.round() as i64).filter(|n| (-1..=15).contains(n)) {
+                put(key, n.into());
+                crate::hit::apply_placement_prefs();
+            }
+        }
+        "offsetY" => {
+            if let Some(n) = value.as_f64().map(|n| n.round() as i64).filter(|n| (0..=80).contains(n)) {
+                put(key, n.into());
+                crate::hit::apply_placement_prefs();
+            }
+        }
+        "scale" => {
+            if let Some(n) = value.as_f64().filter(|n| (0.85..=1.35).contains(n)) {
+                let rounded = (n * 100.0).round() / 100.0;
+                put(key, rounded.into());
+            }
         }
         "dndHint" | "toured" => put(key, true.into()),
         _ if BOOLS.contains(&key) => put(key, value.as_bool().unwrap_or(false).into()),
         _ => return,
+    }
+    if key == "style" {
+        crate::sync_settings_backdrop();
     }
     crate::hit::HOTKEY_WANTED.store(flag("noteHotkey"), std::sync::atomic::Ordering::SeqCst);
     broadcast();
@@ -182,14 +208,8 @@ pub fn set_autostart(on: bool) {
         }
     }
 }
-/// The installed copy starts with Windows unless the user switched that off. Checked on every launch, so it
-/// heals itself if an installer or a cleaner removed the entry (or the app moved to a new folder).
+/// The installed copy starts with Windows unless the user switched that off.
 pub fn ensure_autostart() {
-    if packaged() {
-        unsafe {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(RUN_KEY), &HSTRING::from(sys::OLD_NAME));
-        }
-    }
     if packaged() && get("autoStart") != Value::Bool(false) && !autostart_on() {
         set_autostart(true);
         sys::log(&format!("start-with-Windows entry written -> {}", autostart_on()));

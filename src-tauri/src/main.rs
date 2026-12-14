@@ -68,17 +68,21 @@ fn set_volume(v: f64) {
 fn toggle_mute() {
     poll::send(Cmd::Mute)
 }
-#[tauri::command]
+#[tauri::command(async)]
 fn app_volume(app: String) -> Option<(f32, bool)> {
     audio::app_volume(&app)
 }
-#[tauri::command]
+#[tauri::command(async)]
 fn set_app_volume(app: String, level: f32) -> bool {
     audio::set_app_volume(&app, level)
 }
-#[tauri::command]
+#[tauri::command(async)]
 fn toggle_app_mute(app: String) -> bool {
     audio::toggle_app_mute(&app)
+}
+#[tauri::command]
+fn monitors_get() -> Value {
+    hit::monitors()
 }
 #[tauri::command]
 fn set_viz(on: bool) {
@@ -199,11 +203,23 @@ fn settings_set(key: String, value: Value) {
 }
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --autoplay-policy=no-user-gesture-required";
 
+pub fn sync_settings_backdrop() {
+    if let Some(app) = sys::APP.get() {
+        if let Some(w) = app.get_webview_window("settings") {
+            if let Ok(raw) = w.hwnd() {
+                let st = settings::get("style").as_str().unwrap_or("iphone").to_string();
+                sys::apply_window_backdrop(HWND(raw.0), &st);
+            }
+        }
+    }
+}
+
 fn open_settings_win(app: &tauri::AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        sync_settings_backdrop();
         return Ok(());
     }
     let sw = settings::get("settingsW").as_f64().unwrap_or(980.0).clamp(760.0, 2400.0);
@@ -215,6 +231,7 @@ fn open_settings_win(app: &tauri::AppHandle) -> Result<(), String> {
         .center()
         .resizable(true)
         .decorations(false)
+        .transparent(true)
         .shadow(true)
         .disable_drag_drop_handler()
         .additional_browser_args(BROWSER_ARGS);
@@ -223,6 +240,10 @@ fn open_settings_win(app: &tauri::AppHandle) -> Result<(), String> {
     }
     match wb.build() {
         Ok(w) => {
+            if let Ok(raw) = w.hwnd() {
+                let st = settings::get("style").as_str().unwrap_or("iphone").to_string();
+                sys::apply_window_backdrop(HWND(raw.0), &st);
+            }
             let _ = w.show();
             let _ = w.set_focus();
             Ok(())
@@ -294,8 +315,12 @@ fn debug_out(text: String) {
 }
 
 // ---------------------------------------------------------------- tray
-fn tray_rgba() -> Vec<u8> {
-    // a black pill with two eyes
+fn tray_icon_image() -> tauri::image::Image<'static> {
+    const ICO: &[u8] = include_bytes!("../icons/icon.ico");
+    if let Ok(img) = image::load_from_memory(ICO) {
+        let rgba = img.resize_exact(32, 32, image::imageops::FilterType::Lanczos3).to_rgba8();
+        return tauri::image::Image::new_owned(rgba.into_raw(), 32, 32);
+    }
     const S: i32 = 32;
     let mut buf = vec![0u8; (S * S * 4) as usize];
     for y in 0..S {
@@ -312,14 +337,20 @@ fn tray_rgba() -> Vec<u8> {
             }
         }
     }
-    buf
+    tauri::image::Image::new_owned(buf, 32, 32)
 }
 fn create_tray(app: &tauri::App) -> tauri::Result<()> {
-    let title = MenuItemBuilder::with_id("title", format!("{} {}", sys::APP_NAME, env!("CARGO_PKG_VERSION"))).enabled(false).build(app)?;
-    let auto = CheckMenuItemBuilder::with_id("autostart", "Start with Windows").checked(settings::autostart_on()).build(app)?;
-    let menu = MenuBuilder::new(app).item(&title).separator().text("settings", "Settings…").item(&auto).text("restart", "Restart").separator().text("quit", "Quit").build()?;
+    let lang = settings::get("lang").as_str().unwrap_or("en").to_string();
+    let (l_set, l_auto, l_rst, l_quit) = match lang.as_str() {
+        "fa" => ("تنظیمات…", "اجرا همراه با ویندوز", "راه‌اندازی مجدد", "خروج"),
+        "fingilish" => ("Settings…", "Ejra ba Windows", "Restart", "Khoruj"),
+        _ => ("Settings…", "Start with Windows", "Restart", "Quit"),
+    };
+    let title = MenuItemBuilder::with_id("title", format!("{} v{}", sys::APP_NAME, env!("CARGO_PKG_VERSION"))).enabled(false).build(app)?;
+    let auto = CheckMenuItemBuilder::with_id("autostart", l_auto).checked(settings::autostart_on()).build(app)?;
+    let menu = MenuBuilder::new(app).item(&title).separator().text("settings", l_set).item(&auto).text("restart", l_rst).separator().text("quit", l_quit).build()?;
     TrayIconBuilder::with_id("main")
-        .icon(tauri::image::Image::new_owned(tray_rgba(), 32, 32))
+        .icon(tray_icon_image())
         .tooltip(sys::APP_NAME)
         .menu(&menu)
         .show_menu_on_left_click(true)
@@ -369,7 +400,7 @@ fn main() {
     }
     builder
         .invoke_handler(tauri::generate_handler![
-            set_interactive, set_typing, lost_click, media, seek, set_volume, toggle_mute, app_volume, set_app_volume, toggle_app_mute, set_viz, notif_act, notif_dismiss, notif_clear,
+            set_interactive, set_typing, lost_click, media, seek, set_volume, toggle_mute, app_volume, set_app_volume, toggle_app_mute, monitors_get, set_viz, notif_act, notif_dismiss, notif_clear,
             clips_get, clip_copy, clip_pin, clip_remove, clips_clear, copy_text,
             shelf_get, shelf_add, shelf_add_data, shelf_add_url, shelf_remove, shelf_clear, shelf_reveal, shelf_drag, open_download,
             settings_get, settings_set, open_settings, action, open_url, update_check, update_install,
@@ -407,12 +438,6 @@ fn main() {
             shelf::hook_webview(&win);
             create_tray(app)?;
             settings::ensure_autostart();
-            std::thread::spawn(|| {
-                for s in [5, 55] {
-                    std::thread::sleep(std::time::Duration::from_secs(s));
-                    settings::ensure_autostart();
-                }
-            });
             let _ = std::fs::remove_dir_all(sys::temp_dir()); // leftovers of the last run
             clip::load();
             poll::start();

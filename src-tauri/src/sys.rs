@@ -21,7 +21,6 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const APP_NAME: &str = "Notchly";
-pub const OLD_NAME: &str = "Notchly";
 
 pub static APP: OnceLock<AppHandle> = OnceLock::new();
 pub static DEBUG_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -82,34 +81,18 @@ pub fn com_init() {
 }
 
 // ---------------------------------------------------------------- files
-/// Settings, pins, notes and the vault live here (the same folder the Electron version used).
+/// Settings, pins and notes live here.
 pub fn data_dir() -> PathBuf {
     let dir = match debug_dir() {
         Some(d) => d.join("userdata"),
-        None => {
-            let base = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default());
-            let dir = base.join(APP_NAME);
-            let old = base.join(OLD_NAME);
-            if !dir.exists() && old.exists() {
-                let _ = std::fs::rename(&old, &dir); // settings, pins, notes and passwords move with the new name
-            }
-            // The new folder may already have been there (then nothing was renamed): bring over, once, whatever it lacks.
-            static CARRY: std::sync::Once = std::sync::Once::new();
-            CARRY.call_once(|| {
-                if old.exists() {
-                    let _ = std::fs::create_dir_all(&dir);
-                    for name in ["notes.json", "vault.bin", "clips.json", "settings.json"] {
-                        if !dir.join(name).exists() && old.join(name).exists() {
-                            let _ = std::fs::copy(old.join(name), dir.join(name));
-                        }
-                    }
-                }
-            });
-            dir
-        }
+        None => PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(APP_NAME),
     };
     let _ = std::fs::create_dir_all(&dir);
     dir
+}
+pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> bool {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, data).is_ok() && std::fs::rename(&tmp, path).is_ok()
 }
 pub fn temp_dir() -> PathBuf {
     std::env::temp_dir().join("NotchlyShelf")
@@ -206,6 +189,27 @@ pub fn shell_open(file: &str, args: Option<&str>) {
 }
 pub fn reveal_in_folder(path: &str) {
     shell_open("explorer.exe", Some(&format!("/select,\"{path}\"")));
+}
+
+/// Applies native Windows 11 DWM rounded corners, dark title mode, and backdrop (Acrylic/Mica) to the Settings window.
+pub fn apply_window_backdrop(h: HWND, style: &str) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWINDOWATTRIBUTE};
+    if h.0.is_null() {
+        return;
+    }
+    unsafe {
+        let dark: u32 = 1;
+        let _ = DwmSetWindowAttribute(h, DWMWINDOWATTRIBUTE(20), &dark as *const _ as *const c_void, 4);
+        let corner: u32 = 2; // DWMWCP_ROUND
+        let _ = DwmSetWindowAttribute(h, DWMWINDOWATTRIBUTE(33), &corner as *const _ as *const c_void, 4);
+        // DWMWA_SYSTEMBACKDROP_TYPE (38): 3 = Acrylic (TransientWindow), 2 = Mica, 1 = None
+        let backdrop: u32 = match style {
+            "glass" => 3,
+            "minimal" => 2,
+            _ => 1,
+        };
+        let _ = DwmSetWindowAttribute(h, DWMWINDOWATTRIBUTE(38), &backdrop as *const _ as *const c_void, 4);
+    }
 }
 
 // ---------------------------------------------------------------- pictures

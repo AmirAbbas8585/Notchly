@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 use windows::core::w;
-use windows::Win32::Foundation::{HANDLE, HGLOBAL};
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
@@ -78,11 +78,17 @@ unsafe fn set_bytes(fmt: u32, data: &[u8]) -> bool {
     let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, data.len().max(1)) else { return false };
     let p = GlobalLock(g);
     if p.is_null() {
+        let _ = GlobalFree(Some(g));
         return false;
     }
     std::ptr::copy_nonoverlapping(data.as_ptr(), p as *mut u8, data.len());
     let _ = GlobalUnlock(g);
-    SetClipboardData(fmt, Some(HANDLE(g.0))).is_ok()
+    if SetClipboardData(fmt, Some(HANDLE(g.0))).is_ok() {
+        true
+    } else {
+        let _ = GlobalFree(Some(g));
+        false
+    }
 }
 fn utf16_bytes(text: &str) -> Vec<u8> {
     text.encode_utf16().chain(std::iter::once(0)).flat_map(|c| c.to_le_bytes()).collect()
@@ -97,30 +103,6 @@ pub fn write_text(text: &str) -> bool {
     unsafe {
         let _ = EmptyClipboard();
         set_bytes(CF_UNICODETEXT, &utf16_bytes(text))
-    }
-}
-/// For secrets: marked so that Windows' own clipboard history, cloud sync and other watchers leave it alone.
-pub fn write_private(text: &str) -> bool {
-    QUIET_UNTIL.store(sys::now_ms() + 1500, SeqCst);
-    let Some(_c) = Clipboard::open() else { return false };
-    unsafe {
-        let _ = EmptyClipboard();
-        let ok = set_bytes(CF_UNICODETEXT, &utf16_bytes(text));
-        set_bytes(RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")), &[0]);
-        set_bytes(RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")), &0u32.to_le_bytes());
-        set_bytes(RegisterClipboardFormatW(w!("CanUploadToCloudClipboard")), &0u32.to_le_bytes());
-        ok
-    }
-}
-/// Empties the clipboard if it still holds exactly what we put there (used to forget a copied password).
-pub fn clear_if_unchanged(seq: u32) {
-    unsafe {
-        if GetClipboardSequenceNumber() == seq {
-            QUIET_UNTIL.store(sys::now_ms() + 1500, SeqCst);
-            if let Some(_c) = Clipboard::open() {
-                let _ = EmptyClipboard();
-            }
-        }
     }
 }
 pub fn sequence() -> u32 {

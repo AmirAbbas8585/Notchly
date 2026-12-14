@@ -4,6 +4,9 @@ Unicode true
 !define EXE "Notchly.exe"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Notchly"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+!ifndef BIN_PATH
+  !define BIN_PATH "..\src-tauri\target\release\notchly.exe"
+!endif
 
 Name "${NAME}"
 OutFile "..\dist\Notchly-Setup.exe"
@@ -55,7 +58,7 @@ Section "Install"
   DeleteRegValue HKCU "${RUN}" "Qazi Island"
 
   SetOutPath "$INSTDIR"
-  File "/oname=${EXE}" "..\src-tauri\target\release\notchly.exe"
+  File "/oname=${EXE}" "${BIN_PATH}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "${NAME}"

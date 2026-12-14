@@ -40,6 +40,18 @@ pub fn toggle_mute() {
     }
 }
 
+fn mta_init() {
+    thread_local! { static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    DONE.with(|d| {
+        if !d.get() {
+            d.set(true);
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            }
+        }
+    });
+}
+
 fn app_matches_session(app: &str, pid: u32, ident: &str) -> bool {
     let app_lc = app.to_ascii_lowercase();
     let stem = app_lc.strip_suffix(".exe").unwrap_or(&app_lc);
@@ -58,64 +70,73 @@ fn app_matches_session(app: &str, pid: u32, ident: &str) -> bool {
     !id_lc.is_empty() && (id_lc.contains(stem) || (stem.len() >= 4 && stem.split(['.', '_', '!']).any(|p| p.len() >= 4 && id_lc.contains(p))))
 }
 
-unsafe fn with_app_sessions(app: &str, mut f: impl FnMut(&ISimpleAudioVolume)) -> usize {
-    sys::com_init();
-    let Ok(e): windows::core::Result<IMMDeviceEnumerator> = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) else { return 0 };
-    let Ok(dev) = e.GetDefaultAudioEndpoint(eRender, eMultimedia) else { return 0 };
-    let Ok(mgr) = dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { return 0 };
-    let Ok(list) = mgr.GetSessionEnumerator() else { return 0 };
+/// Collects matching non-expired audio sessions for `app`, prioritizing active sessions (AudioSessionStateActive = 1).
+unsafe fn collect_app_sessions(app: &str) -> Vec<(bool, ISimpleAudioVolume)> {
+    mta_init();
+    let Ok(e): windows::core::Result<IMMDeviceEnumerator> = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) else { return Vec::new() };
+    let Ok(dev) = e.GetDefaultAudioEndpoint(eRender, eMultimedia) else { return Vec::new() };
+    let Ok(mgr) = dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { return Vec::new() };
+    let Ok(list) = mgr.GetSessionEnumerator() else { return Vec::new() };
     let count = list.GetCount().unwrap_or(0);
-    let mut hits = 0usize;
+    let mut active = Vec::new();
+    let mut inactive = Vec::new();
     for i in 0..count {
         let Ok(ctl) = list.GetSession(i) else { continue };
+        let state = ctl.GetState().map(|s| s.0).unwrap_or(0);
+        if state == 2 {
+            continue; // AudioSessionStateExpired — ignore dead tabs/sessions
+        }
         let Ok(ctl2) = ctl.cast::<IAudioSessionControl2>() else { continue };
         let pid = ctl2.GetProcessId().unwrap_or(0);
         let ident = ctl2.GetSessionIdentifier().ok().map(|p| sys::pwstr_take(p)).unwrap_or_default();
         if app_matches_session(app, pid, &ident) {
             if let Ok(vol) = ctl2.cast::<ISimpleAudioVolume>() {
-                f(&vol);
-                hits += 1;
+                if state == 1 {
+                    active.push((true, vol));
+                } else {
+                    inactive.push((false, vol));
+                }
             }
         }
     }
-    hits
+    if !active.is_empty() { active } else { inactive }
 }
 
 pub fn app_volume(app: &str) -> Option<(f32, bool)> {
     unsafe {
-        let mut res = None;
-        with_app_sessions(app, |vol| {
-            if res.is_none() {
-                if let (Ok(lv), Ok(mt)) = (vol.GetMasterVolume(), vol.GetMute()) {
-                    res = Some((lv, mt.as_bool()));
-                }
+        for (_, vol) in collect_app_sessions(app) {
+            if let (Ok(lv), Ok(mt)) = (vol.GetMasterVolume(), vol.GetMute()) {
+                return Some((lv, mt.as_bool()));
             }
-        });
-        res
+        }
+        None
     }
 }
 
 pub fn set_app_volume(app: &str, level: f32) -> bool {
     unsafe {
         let lv = level.clamp(0.0, 1.0);
-        with_app_sessions(app, |vol| {
+        let sessions = collect_app_sessions(app);
+        for (_, vol) in &sessions {
             let _ = vol.SetMasterVolume(lv, &GUID::zeroed());
             if lv > 0.0 {
                 let _ = vol.SetMute(false, &GUID::zeroed());
             }
-        }) > 0
+        }
+        !sessions.is_empty()
     }
 }
 
 pub fn toggle_app_mute(app: &str) -> bool {
     unsafe {
+        let sessions = collect_app_sessions(app);
         let mut new_mute = None;
-        let hits = with_app_sessions(app, |vol| {
+        for (_, vol) in &sessions {
             let m = new_mute.unwrap_or_else(|| !vol.GetMute().map(|b| b.as_bool()).unwrap_or(false));
             new_mute = Some(m);
             let _ = vol.SetMute(m, &GUID::zeroed());
-        });
-        hits > 0
+        }
+        !sessions.is_empty()
     }
 }
 

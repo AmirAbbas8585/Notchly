@@ -1,29 +1,106 @@
-// Mouse handling for a window that is click-through almost all the time.
-//
-// The page decides when it wants the mouse (cursor on the pill or on the list under it) and says so with
-// `set_interactive`. Nothing here is edge-triggered: the wanted state is re-applied to the window 60 times a
-// second until it sticks, the page repeats its wish twice a second, and a page that went silent loses the
-// mouse — so one lost message can never leave the island unclickable (or blocking the app underneath).
+// Mouse handling, multi-monitor placement, and global hotkey for a click-through transparent window.
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering::SeqCst};
 use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde_json::{json, Value};
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::sys;
+use crate::{settings, sys};
 
-pub const WIN_W: f64 = 700.0;
-pub const WIN_H: f64 = 430.0;
+pub const WIN_W: f64 = 720.0;
+pub const WIN_H: f64 = 440.0;
 
 pub static INTERACTIVE: AtomicBool = AtomicBool::new(false);
-pub static TYPING: AtomicBool = AtomicBool::new(false); // a text field is open: the window may take the keyboard
-pub static DRAGGING: AtomicBool = AtomicBool::new(false); // a shelf file is on its way out
+pub static TYPING: AtomicBool = AtomicBool::new(false);
+pub static DRAGGING: AtomicBool = AtomicBool::new(false);
 static HEARTBEAT: AtomicU64 = AtomicU64::new(0);
 static PREV_FG: AtomicIsize = AtomicIsize::new(0);
-pub static OFFSET_Y: AtomicIsize = AtomicIsize::new(0); // debug runs sit lower, next to an installed copy
+pub static OFFSET_Y: AtomicIsize = AtomicIsize::new(0);
+pub static MONITOR_IDX: AtomicIsize = AtomicIsize::new(-1); // -1 = primary
+
+#[derive(Clone)]
+pub struct MonInfo {
+    pub index: usize,
+    pub primary: bool,
+    pub name: String,
+    pub rect: RECT,
+}
+
+pub fn enumerate_monitors() -> Vec<MonInfo> {
+    unsafe extern "system" fn cb(hm: HMONITOR, _dc: HDC, _r: *mut RECT, data: LPARAM) -> windows::core::BOOL {
+        let out = &mut *(data.0 as *mut Vec<MonInfo>);
+        let mut mi = MONITORINFOEXW::default();
+        mi.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        if GetMonitorInfoW(hm, &mut mi as *mut _ as *mut MONITORINFO).as_bool() {
+            let raw_name = sys::from_wide(&mi.szDevice);
+            let clean = raw_name.trim_start_matches("\\\\.\\").to_string();
+            let primary = (mi.monitorInfo.dwFlags & 1) != 0;
+            let idx = out.len();
+            out.push(MonInfo {
+                index: idx,
+                primary,
+                name: if clean.is_empty() { format!("Display {}", idx + 1) } else { clean },
+                rect: mi.monitorInfo.rcMonitor,
+            });
+        }
+        true.into()
+    }
+    let mut list = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(cb), LPARAM(&mut list as *mut Vec<MonInfo> as isize));
+    }
+    list
+}
+
+pub fn monitors() -> Value {
+    let list = enumerate_monitors();
+    Value::Array(
+        list.into_iter()
+            .map(|m| {
+                json!({
+                    "index": m.index,
+                    "primary": m.primary,
+                    "name": m.name,
+                    "width": m.rect.right - m.rect.left,
+                    "height": m.rect.bottom - m.rect.top,
+                })
+            })
+            .collect(),
+    )
+}
+
+pub fn target_monitor_rect() -> RECT {
+    let list = enumerate_monitors();
+    let want = MONITOR_IDX.load(SeqCst);
+    if want >= 0 {
+        if let Some(m) = list.get(want as usize) {
+            return m.rect;
+        }
+    }
+    if let Some(m) = list.iter().find(|m| m.primary).or_else(|| list.first()) {
+        return m.rect;
+    }
+    unsafe {
+        RECT { left: 0, top: 0, right: GetSystemMetrics(SM_CXSCREEN), bottom: GetSystemMetrics(SM_CYSCREEN) }
+    }
+}
+
+pub fn apply_placement_prefs() {
+    let mon = settings::get("monitor").as_i64().unwrap_or(-1) as isize;
+    MONITOR_IDX.store(mon, SeqCst);
+    if std::env::var("ISLAND_Y").is_err() {
+        let oy = settings::get("offsetY").as_i64().unwrap_or(0).clamp(0, 80) as isize;
+        OFFSET_Y.store(oy, SeqCst);
+    }
+    let h = sys::hwnd();
+    if !h.0.is_null() {
+        unsafe { place(h) };
+    }
+}
 
 pub fn set_interactive(on: bool) {
     INTERACTIVE.store(on, SeqCst);
@@ -33,7 +110,6 @@ pub fn set_interactive(on: bool) {
     }
 }
 
-/// Brings the wanted state onto the real window. Cheap when nothing changed.
 unsafe fn apply_style(h: HWND) {
     if h.0.is_null() {
         return;
@@ -51,12 +127,14 @@ unsafe fn apply_style(h: HWND) {
     }
 }
 
-/// Top centre of the primary screen, at the size the current scale asks for.
+/// Top centre of the selected monitor, scaled for DPI and offset by `OFFSET_Y`.
 unsafe fn place(h: HWND) {
+    let m = target_monitor_rect();
     let scale = GetDpiForWindow(h).max(96) as f64 / 96.0;
     let (w, hgt) = ((WIN_W * scale).round() as i32, (WIN_H * scale).round() as i32);
-    let x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
-    let y = OFFSET_Y.load(SeqCst) as i32;
+    let mon_w = (m.right - m.left).max(w);
+    let x = m.left + (mon_w - w) / 2;
+    let y = m.top + ((OFFSET_Y.load(SeqCst) as f64) * scale).round() as i32;
     let r = sys::rect_of(h);
     if r.left != x || r.top != y || r.right - r.left != w || r.bottom - r.top != hgt {
         let _ = SetWindowPos(h, None, x, y, w, hgt, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -64,7 +142,7 @@ unsafe fn place(h: HWND) {
 }
 
 /// A text field opened or closed on the pill. While one is open the window is an ordinary focusable window.
-pub fn set_typing(on: bool, restore: bool) -> serde_json::Value {
+pub fn set_typing(on: bool, restore: bool) -> Value {
     let h = sys::hwnd();
     let mut ctx = json!({});
     unsafe {
@@ -72,7 +150,8 @@ pub fn set_typing(on: bool, restore: bool) -> serde_json::Value {
             let fg = GetForegroundWindow();
             if sys::root_of(fg) != h {
                 PREV_FG.store(fg.0 as isize, SeqCst);
-                ctx = context_of(fg);
+                let exe = sys::exe_of_pid(sys::pid_of(fg)).unwrap_or_default();
+                ctx = json!({ "title": sys::title_of(fg), "exe": exe.rsplit('\\').next().unwrap_or("") });
             }
             TYPING.store(true, SeqCst);
             INTERACTIVE.store(true, SeqCst);
@@ -90,23 +169,8 @@ pub fn set_typing(on: bool, restore: bool) -> serde_json::Value {
     ctx
 }
 
-/// What the user is looking at (window title and program): used to suggest a name when a password is saved.
-unsafe fn context_of(w: HWND) -> serde_json::Value {
-    let exe = sys::exe_of_pid(sys::pid_of(w)).unwrap_or_default();
-    json!({ "title": sys::title_of(w), "exe": exe.rsplit('\\').next().unwrap_or("") })
-}
-/// The same, for the window in front right now, without taking the focus from it ({} when the island itself is in front).
-pub fn fg_context() -> serde_json::Value {
-    unsafe {
-        let fg = GetForegroundWindow();
-        if fg.0.is_null() || sys::root_of(fg) == sys::hwnd() {
-            return json!({});
-        }
-        context_of(fg)
-    }
-}
-
 pub fn start() {
+    apply_placement_prefs();
     std::thread::spawn(|| unsafe {
         let h = sys::hwnd();
         let vk = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
@@ -114,23 +178,23 @@ pub fn start() {
         let (mut down, mut ours, mut tick, mut said_at) = (false, false, 0u64, 0u64);
         place(h);
         loop {
-            std::thread::sleep(Duration::from_millis(16));
+            let sleep_ms = if was_near || INTERACTIVE.load(SeqCst) || TYPING.load(SeqCst) { 16 } else { 45 };
+            std::thread::sleep(Duration::from_millis(sleep_ms));
             tick += 1;
             if !IsWindow(Some(h)).as_bool() {
                 break;
             }
             let now = sys::now_ms();
-            // a page that stopped talking must not keep the mouse
             if INTERACTIVE.load(SeqCst) && !TYPING.load(SeqCst) && now.saturating_sub(HEARTBEAT.load(SeqCst)) > 4000 {
                 INTERACTIVE.store(false, SeqCst);
                 sys::log("page silent for 4s while holding the mouse: released it");
             }
             if !DRAGGING.load(SeqCst) {
                 apply_style(h);
-                if tick % 300 == 0 {
+                if tick % 240 == 0 {
                     let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                 }
-                if tick % 120 == 0 {
+                if tick % 90 == 0 {
                     place(h);
                 }
             }
@@ -143,15 +207,13 @@ pub fn start() {
             let scale = GetDpiForWindow(h).max(96) as f64 / 96.0;
             let (x, y) = ((pt.x - r.left) as f64 / scale, (pt.y - r.top) as f64 / scale);
             let near = x > -80.0 && x < WIN_W + 80.0 && y > -80.0 && y < WIN_H + 80.0;
-            if (near || was_near) && (pt.x, pt.y) != last && last_emit.elapsed() >= Duration::from_millis(30) {
+            if (near || was_near) && (pt.x, pt.y) != last && last_emit.elapsed() >= Duration::from_millis(28) {
                 last = (pt.x, pt.y);
                 last_emit = Instant::now();
                 sys::emit("cursor", json!({ "x": (x * 10.0).round() / 10.0, "y": (y * 10.0).round() / 10.0 }));
                 was_near = near;
             }
 
-            // The page is told about every press that lands on the island. If its own click event never shows up,
-            // it performs the click itself — so a swallowed click still does what the user meant.
             let d = GetAsyncKeyState(vk.0 as i32) < 0;
             if d && !down && INTERACTIVE.load(SeqCst) && near {
                 let hit = sys::root_of(WindowFromPoint(pt));
