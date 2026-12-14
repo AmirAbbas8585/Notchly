@@ -5,7 +5,7 @@ Unicode true
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Notchly"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !ifndef BIN_PATH
-  !define BIN_PATH "..\src-tauri\target\release\notchly.exe"
+  !define BIN_PATH "..\dist\Notchly.exe"
 !endif
 
 Name "${NAME}"

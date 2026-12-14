@@ -1,151 +1,111 @@
 <div align="center">
 
+<img src="src-tauri/icons/icon.ico" width="84" alt="Notchly Logo" />
+
+# Notchly v2.0
+
+**A living, hardware-accelerated Dynamic Island, MacBook Notch & optional macOS Floating Dock for Windows 10 & 11.**
+
+Pure native **C++20 + Direct2D / DirectWrite + real Windows DWM Acrylic** — zero Windhawk required, zero WebView2 bloat, **622 KB** one-click installer, silky 60–360Hz spring physics.
+
+[![Release](https://img.shields.io/github/v/release/AmirAbbas8585/Notchly?style=for-the-badge&color=4cc9f0)](https://github.com/AmirAbbas8585/Notchly/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/AmirAbbas8585/Notchly/total?style=for-the-badge&color=a855f7)](https://github.com/AmirAbbas8585/Notchly/releases)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/AmirAbbas8585/Notchly/releases/latest)
+[![License](https://img.shields.io/badge/License-MIT-30d158?style=for-the-badge)](LICENSE)
+
+[**Download Installer (622 KB)**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Setup.exe) · [**Portable EXE**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Portable.exe) · [**All Releases**](https://github.com/AmirAbbas8585/Notchly/releases)
+
 <br />
 
-# Notchly
+<img src="docs/hero.jpg" alt="Notchly v2.0 — MacBook Notch, Nebula Skin, Native Settings Studio & Optional macOS Dock" width="100%" />
 
-**The Dynamic Island experience, crafted natively for Windows 10 & 11.**
+</div>
 
-*Fluid animations, per-app audio scroll, real app notification icons, 14 reactive skins, and a native Win11 Settings Studio — powered by a ~4 MB Rust core.*
+---
 
-<br />
+## Why Notchly v2.0?
 
-[![Download Installer](https://img.shields.io/badge/Download_Installer-v1.1.0-000000?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Setup.exe)
-&nbsp;
-[![Portable](https://img.shields.io/badge/Portable_.exe-4_MB-1a1d26?style=for-the-badge)](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Portable.exe)
+Notchly v2.0 was rebuilt from the ground up on a **native C++ / Direct2D** engine (based on the MIT-licensed [Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows) core) and expanded with clean-room Apple macOS Island & Dock UX plus Notchly's exclusive skins, Persian/Shamsi tools, and a native Settings Studio.
 
-<sub>
-  <a href="https://github.com/AmirAbbas8585/Notchly/releases">All Releases</a>
-  &nbsp;&middot;&nbsp;
-  <a href="#gestures--shortcuts">Shortcuts</a>
-  &nbsp;&middot;&nbsp;
-  <a href="#roadmap">Roadmap</a>
-  &nbsp;&middot;&nbsp;
-  <a href="#فارسی">نسخه فارسی</a>
-  &nbsp;&middot;&nbsp;
-  <a href="LICENSE">MIT License</a>
-</sub>
+| Feature | Notchly v1 (WebView2) | **Notchly v2.0 (Native Direct2D)** |
+| :--- | :---: | :---: |
+| **Rendering Engine** | Chromium / WebView2 | **Hardware-accelerated Direct2D / DirectWrite** |
+| **Backdrop Blur** | CSS approximation | **Real Windows DWM Blur & Acrylic** |
+| **Refresh Rate** | 60 Hz | **Up to 360Hz+ dynamic spring physics (~0% idle CPU)** |
+| **Windhawk Required?** | No | **No — 100% standalone `.exe`** |
+| **Installer Size** | ~4+ MB | **622 KB (`Notchly-Setup.exe`)** |
+| **Shapes** | Pill only | **iPhone Pill · MacBook Notch · Windows 11 Flyout · Strip Mode** |
+| **Bottom macOS Dock** | — | **Optional toggleable Direct2D Floating Dock** |
 
-<br /><br />
+---
 
-<img src="docs/hero.jpg" width="900" alt="Notchly Dynamic Island and Settings Studio on Windows" />
+## Dashboards & Capabilities
 
+<div align="center">
+  <img src="docs/states.jpg" alt="Notchly v2.0 Dashboards: Control Center, Shamsi Calendar, Hardware Monitor, Live Lyrics, Smart Copy, Privacy Dots" width="100%" />
 </div>
 
 <br />
 
-## Live States
+### Apple-Grade Island & Media Experience
+- **3 Native Shapes + Strip Mode:** Instantly switch between **iPhone Pill**, **MacBook Notch** cutout, **Windows 11 Flyout**, or ultra-thin **Strip Mode** with real DWM Acrylic/Blur glass.
+- **Rich SMTC Media Player:** Live spinning album art, smooth timeline scrubber, animated audio spectrum, and cross-source media switching.
+- **Per-App Media Volume on Scroll:** Scroll over the collapsed media pill (or `Shift + Scroll`) to adjust **only the active playing app's WASAPI volume** — not your entire Windows master volume.
+- **Smart YouTube & Shorts Suppression:** Automatically prevents noisy browser YouTube/Shorts/TikTok videos from popping the island up and down while keeping dedicated music players responsive.
+- **Live Karaoke Lyrics + Shazam Song ID:** Synchronized LRCLIB lyrics with word glow, Bluetooth sync offset, disk cache, and built-in audio song recognition (`Ctrl + Alt + R`).
 
-<p align="center">
-  <img src="docs/states.jpg" width="900" alt="Notchly live states: Idle Eyes, Neon Music Player, Glass Toolbar, and Ice Skin" />
-</p>
+### macOS Control Center & Optional Bottom Dock
+- **macOS Control Center Dashboard:** Built right into the island carousel — quick tiles for **Wi-Fi**, **Bluetooth**, **Night Light**, **macOS Dock ON/OFF**, **Screenshot (`Win+Shift+S`)**, and **Settings Studio**.
+- **Optional Toggleable Bottom macOS Floating Dock:** A native Direct2D frosted-glass dock at the bottom of your screen with smooth macOS wave hover magnification, live running apps + pinned favorites, active indicator dots, and true fullscreen auto-hide. Turn it **ON or OFF** in 1 click (uses zero CPU/RAM when off).
 
----
-
-## Designed to feel native
-
-### The Island
-- **4 distinct materials:** **iPhone Dynamic** (pure OLED black with spring bounce), **Frosted Glass**, **Minimal Matte**, and **Cyber Neon**.
-- **14 animated skins:** From subtle **Night Sky** and **Nebula** to audio-reactive **Venom**, **Storm Cloud**, **Water**, **Lava**, and **Ice** (with automatic dark-ink daylight contrast).
-- **Multi-monitor & precision placement:** Pick any connected display, fine-tune vertical **Top Margin** (`0–80px`), and scale the island smoothly (`85%–135%`).
-- **Smart auto-hide:** Tucks cleanly above maximized windows, stays out of the way during fullscreen games, YouTube, and Shorts — with an optional toggle to **keep visible while music plays**.
-
-### Music & Per-App Volume
-- **WinRT SMTC integration:** Live cover art, real player badge (Spotify, browsers, VLC, etc.), animated equalizer bars, and an interactive seek scrubber.
-- **Per-app WASAPI scroll volume:** Scroll over the island in Music mode to adjust **only the active playing app** without touching your Windows master volume.
-
-### Everyday Productivity
-- **Notifications with real icons:** Resolves genuine icons from UWP `AppsFolder`, Registry AUMIDs, Start Menu shortcuts, and running processes — with one-click activation into the exact app/chat.
-- **File Shelf:** Drag files or web images onto the notch to park them temporarily, then drag them straight back into any app.
-- **Clipboard History & Smart Copy:** Pinned clips, image thumbnails, and one-click actions for copied URLs, math formulas, hex colors, and **Gregorian ⇄ Shamsi** dates.
-- **Quick Notes (`Ctrl + Alt + N`):** Single-line notes from anywhere; natural time phrases (`in 20m`, `at 18:30`, `۱۰ دقیقه دیگه`) automatically become reminders.
-
-### Settings Studio & Localization
-- **Native Win11 DWM Acrylic / Mica:** Frameless window synced live to your active style, with an interactive mini-notch in the titlebar, a real-time bottom dock preview, and drag-and-drop toolbar ordering.
-- **100% Trilingual + RTL:** Full **English**, **فارسی (RTL)**, and **Fingilish** support across the island, Settings Studio, and system tray.
+### Productivity, Privacy & Persian / Shamsi First-Class Support
+- **14 Animated Direct2D Skins:** `Nebula`, `Venom`, `Storm Cloud`, `Water`, `Lava`, `Ice`, `Cyber`, `Ember`, `Reactor`, `Crimson`, `Night Sky`, `Aurora`, `Neon Pulse`, and `Clean / Glass`, plus 8 base color palettes.
+- **English, Persian (`فارسی`) & Fingilish + Shamsi (Jalali) Calendar:** Full localized UI and native **Solar Hijri (تقویم شمسی)** calendar hero card + month grid.
+- **Smart Copy Clipboard Engine:** Automatically detects copied **Gregorian ⇄ Shamsi dates**, **Math equations**, **HEX color codes**, and **URLs** right inside the clipboard toast.
+- **Hardware Monitor & Game Overlay:** Live **CPU, GPU, RAM, Disk, Network**, and optional **FPS Game Overlay**.
+- **Privacy Dots:** Pulsing **green dot** when your camera is active and **orange dot** when your microphone is in use.
+- **File Tray, Focus Timer, Weather & Quick Lookup:** Drag-and-drop persistent file shelf, Pomodoro timer, live weather (`wttr.in`), and instant Quick Lookup (`Ctrl + Alt + Space`).
+- **Native Notchly Settings Studio:** Instant-open Win11 dark Direct2D settings window with 6 tabs, live-apply controls, remembered window size, system tray menu, and GitHub Releases update checker.
 
 ---
 
-## Gestures & Shortcuts
+## Quick Start
 
-| Action | Result |
+1. Download [**Notchly-Setup.exe**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Setup.exe) (one-click per-user installer — no admin rights required) or [**Notchly-Portable.exe**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Portable.exe).
+2. Run **Notchly** — the island appears at the top of your primary monitor, with a tray icon in your system tray.
+3. **Scroll** over the expanded island to glide between dashboards (**Media / Clock → Calendar → Weather → Hardware → File Tray → Control Center → Lyrics**).
+4. **Right-click** the island or tray icon to open **Notchly Settings Studio**, switch skins/shapes, or toggle the **Bottom macOS Dock**.
+
+### Default Hotkeys
+| Shortcut | Action |
 | :--- | :--- |
-| **Hover top edge** *(when tucked)* | Peeks the island back down |
-| **Scroll on Music view** | Adjusts playing app's WASAPI volume (`Click` to mute app) |
-| **Scroll elsewhere on pill** | Adjusts Windows master volume (`Click` to mute) |
-| **`Ctrl + Alt + N`** | Opens Quick Note / Reminder input from any window |
-| **Drag files onto pill** | Parks files on the File Shelf (drag out anytime) |
-| **Click date in toolbar** | Cycles Gregorian · Shamsi · شمسی · Both |
+| `Ctrl + Alt + D` | Hide / Show Island (~0% CPU while hidden) |
+| `Ctrl + Alt + Space` | Quick Lookup (Dictionary / Wikipedia) |
+| `Ctrl + Alt + R` | Identify Playing Song (Shazam) |
+| `Scroll on Media Pill` | Adjust Active Media App Volume (WASAPI) |
+
+> **Tip for Blur & Acrylic:** Make sure Windows **Transparency effects** are enabled in `Settings → Personalization → Colors → Transparency effects` so DWM Acrylic glass renders cleanly behind the pill.
 
 ---
 
-## Install
+## Building From Source
 
-Download **[Notchly-Setup.exe](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Setup.exe)** and run it.
+Requires **Visual Studio 2022** (Desktop development with C++) and the **Windows 11 SDK**:
 
-- Installs silently for the current user in `%LOCALAPPDATA%\Programs\Notchly` (no admin prompt required).
-- Built-in updater checks GitHub Releases automatically and installs new versions quietly when idle.
-- **Requirements:** Windows 10 or Windows 11 with Microsoft Edge WebView2 (pre-installed on Windows 11 and modern Windows 10).
-- **Privacy:** 100% local. Notifications, clipboard entries, notes, and shelf files never leave your computer.
-
-<details>
-<summary>Build from source</summary>
-
-Requires Rust (MSVC toolchain) and Windows SDK:
-
-```powershell
-cd src-tauri
-cargo build --release
+```bat
+git clone https://github.com/AmirAbbas8585/Notchly.git
+cd Notchly\src-native
+build.bat
 ```
 
-To package the one-click NSIS installer:
-
-```powershell
-makensis /DVERSION=1.1.0 installer\island.nsi
-```
-
-</details>
+Output binary is produced at `dist\Notchly.exe` (~1.4 MB, statically linked `/MT`).
 
 ---
 
-## Roadmap
+## Credits & License
 
-Moving closer to a complete Apple-inspired desktop island experience:
+Notchly is open-source under the [**MIT License**](LICENSE).
 
-- [ ] **MacBook Notch Cutout Mode** — flush top-edge cutout style alongside the floating pill
-- [ ] **Live Privacy Dots** — hardware-level microphone & camera activity indicators
-- [ ] **Focus & Pomodoro Timer** — persistent countdown view over any workspace
-- [ ] **System Telemetry Module** — compact CPU / RAM / Network HUD inside the expanded notch
-- [ ] **Live Synchronized Lyrics** — optional floating lyric line in Music mode
-
----
-
-## License & Credits
-
-Released under the [MIT License](LICENSE).
-Notchly started as a fork of [raminturne/peeky](https://github.com/raminturne/peeky) and draws design inspiration from Apple's Dynamic Island, [Mac Island & Dock](https://windhawk.net/mods/mac-island-dock), and [Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows).
-
----
-
-<div dir="rtl" id="فارسی">
-
-## فارسی
-
-**Notchly تجربهٔ Dynamic Island اپل را به‌صورت بومی و سبک روی ویندوز ۱۰ و ۱۱ می‌آورد.**
-هستهٔ کاملاً نوشته‌شده با **Rust + Tauri** (~۴ مگابایت)، بدون مصرف اضافی سیستم، با پشتیبانی کامل از فارسی (RTL)، انگلیسی و فینگیلیش.
-
-### امکانات اصلی
-
-- **۴ استایل بصری و ۱۴ اسکین متحرک:** انتخاب بین **iPhone Dynamic**، **Frosted Glass**، **Minimal Matte** و **Cyber Neon** همراه با ۱۴ اسکین واکنش‌گر به موزیک (مثل `Nebula`، `Venom`، `Storm Cloud`، `Water`، `Lava` و `Ice` با کنتراست خودکار متن تیره).
-- **کنترل موزیک و صدای اختصاصی هر برنامه:** با اسکرول روی جزیره در حالت موزیک، فقط صدای همان برنامهٔ در حال پخش (مثل Spotify یا مرورگر) کم و زیاد می‌شود و صدای کلی ویندوز تغییر نمی‌کند.
-- **پشتیبانی از چند مانیتور، مقیاس و فاصله از بالا:** انتخاب نمایشگر دلخواه، تنظیم دقیق فاصله از لبهٔ بالای صفحه و تغییر اندازهٔ روان ناچ از ۸۵٪ تا ۱۳۵٪.
-- **هوشمند در ویدیو و تمام‌صفحه:** هنگام تماشای یوتیوب، یوتیوب شورتس یا بازی‌های تمام‌صفحه مزاحم نمی‌شود؛ همچنین می‌توانید گزینهٔ «نمایش دائمی هنگام پخش موزیک» را فعال کنید.
-- **اعلان‌ها با آیکون واقعی برنامه‌ها:** دریافت لوگوی اصلی برنامه‌ها در ویندوز و باز کردن مستقیم چت یا برنامه با یک کلیک.
-- **ابزارهای روزمره:** قفسهٔ فایل (Drag & Drop)، تاریخچهٔ کلیپ‌بورد با پین و پیش‌نمایش تصویر، کپی هوشمند (لینک، ریاضی، کد رنگ، تبدیل تاریخ میلادی ⇄ شمسی) و یادداشت سریع با یادآور (`Ctrl + Alt + N`).
-- **پنجرهٔ مستقل تنظیمات (Settings Studio):** پشتیبانی از افکت بومی **Win11 Acrylic / Mica**، پیش‌نمایش زنده در نوار پایین و چیدمان کشیدنی (Drag & Drop) آیکون‌ها.
-
-### نصب
-
-فایل **[Notchly-Setup.exe](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Setup.exe)** را دانلود و اجرا کنید (نصب تک‌کلیکه بدون نیاز به دسترسی ادمین، همراه با آپدیت خودکار برای نسخه‌های بعدی). تمام داده‌های شما به‌صورت کامل روی سیستم خودتان باقی می‌ماند.
-
-</div>
+- Core native Direct2D island engine based on [**Dynamic-Island-for-Windows**](https://github.com/devcode90/Dynamic-Island-for-Windows) by **Himanshu (`devcode90`)** (MIT License).
+- Clean-room macOS Notch, Control Center, and optional Floating Dock UX inspired by Apple macOS and community projects like **Mac Island Dock**.
+- Early v1 inspiration from [**Peeky**](https://github.com/raminturne/peeky) by **raminturne** (MIT License).
