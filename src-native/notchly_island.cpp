@@ -749,6 +749,7 @@ struct Settings {
 
     // ── Notchly v2.0 Exclusive Modules & Skins ───────────────────────────────
     std::wstring notchlySkin = L"none";
+    std::wstring tabOrder = L"media,calendar,weather,hardware,files,control,lyrics";
     bool controlCenterModule = true;
     bool shamsiCalendar = false;
     bool smartCopy = true;
@@ -1449,50 +1450,89 @@ int ActiveTabCount(const Settings& settings) {
     return count;
 }
 
+// Build ordered list of enabled tab IDs honoring Settings Studio's Notchly.TabOrder!
+// Idle tab IDs:  3=Time, 0=Calendar, 1=Weather, 2=Hardware, 4=FileTray, 6=ControlCenter
+// Media tab IDs: 0=Media, 1=Calendar, 2=Weather, 3=Hardware, 4=FileTray, 6=ControlCenter, 5=Lyrics
+std::vector<int> BuildOrderedTabs(const Settings& settings, bool mediaMode) {
+    std::vector<std::wstring> tokens;
+    const std::wstring& raw = settings.tabOrder;
+    size_t pos = 0;
+    while (pos < raw.size()) {
+        size_t comma = raw.find(L',', pos);
+        if (comma == std::wstring::npos) comma = raw.size();
+        std::wstring tok = raw.substr(pos, comma - pos);
+        if (!tok.empty()) tokens.push_back(tok);
+        pos = comma + 1;
+    }
+    const wchar_t* defaults[] = {L"media", L"calendar", L"weather", L"hardware", L"files", L"control", L"lyrics"};
+    for (const wchar_t* d : defaults) {
+        if (std::find(tokens.begin(), tokens.end(), d) == tokens.end()) {
+            tokens.push_back(d);
+        }
+    }
+
+    std::vector<int> out;
+    auto pushUnique = [&](int id) {
+        if (std::find(out.begin(), out.end(), id) == out.end()) out.push_back(id);
+    };
+    const bool lyricsOn = mediaMode && settings.lyrics;
+    if (lyricsOn && settings.lyricsPinnedFirst) {
+        pushUnique(5);
+    }
+    for (const auto& t : tokens) {
+        if (t == L"media")         pushUnique(mediaMode ? 0 : 3);
+        else if (t == L"calendar") pushUnique(mediaMode ? 1 : 0);
+        else if (t == L"weather")  { if (settings.weather) pushUnique(mediaMode ? 2 : 1); }
+        else if (t == L"hardware") { if (settings.hardwareMonitorModule) pushUnique(mediaMode ? 3 : 2); }
+        else if (t == L"files")    { if (settings.fileTrayModule) pushUnique(4); }
+        else if (t == L"control")  { if (settings.controlCenterModule) pushUnique(6); }
+        else if (t == L"lyrics")   { if (lyricsOn) pushUnique(5); }
+    }
+    if (out.empty()) out.push_back(mediaMode ? 0 : 3);
+    return out;
+}
+
+int FindTabIdIndex(const Settings& settings, bool mediaMode, int tabId) {
+    const auto tabs = BuildOrderedTabs(settings, mediaMode);
+    for (size_t i = 0; i < tabs.size(); ++i) {
+        if (tabs[i] == tabId) return static_cast<int>(i);
+    }
+    return -1;
+}
+
 int NormalizedTabIndex(const Settings& settings) {
     const int total = std::max(1, ActiveTabCount(settings));
     const int raw = g_idleTab.load(std::memory_order_relaxed);
     return ((raw % total) + total) % total;
 }
 
-// Tab order is always: primary, calendar, weather?, hardware?, file tray?
-// The expensive GPU / network counters are only sampled while the hardware card
-// is actually on screen, so that check needs the card's real index rather than
-// assuming it is the last tab -- which stopped being true once the File Tray
-// was added after it.
-// With "Pin lyrics as first tab" on (and a Lyrics tab present), the media view's
-// order is: lyrics, media, calendar, ... so the media tab and every tab after it
-// sit one position later. Returns the media tab's index: 0 normally, 1 when pinned.
 int MediaTabIndex(const Settings& settings) {
-    return (settings.lyricsPinnedFirst && settings.lyrics &&
-            g_lyricsTabAvailable.load(std::memory_order_relaxed)) ? 1 : 0;
+    const bool mediaMode = g_lyricsTabAvailable.load(std::memory_order_relaxed);
+    int idx = FindTabIdIndex(settings, mediaMode, mediaMode ? 0 : 3);
+    return idx >= 0 ? idx : 0;
 }
 
 int CalendarTabIndex(const Settings& settings) {
-    return MediaTabIndex(settings) + 1;
+    const bool mediaMode = g_lyricsTabAvailable.load(std::memory_order_relaxed);
+    return FindTabIdIndex(settings, mediaMode, mediaMode ? 1 : 0);
 }
 
 int HardwareMonitorTabIndex(const Settings& settings) {
-    if (!settings.hardwareMonitorModule) {
-        return -1;
-    }
-    return 2 + (settings.weather ? 1 : 0) + MediaTabIndex(settings);
+    if (!settings.hardwareMonitorModule) return -1;
+    const bool mediaMode = g_lyricsTabAvailable.load(std::memory_order_relaxed);
+    return FindTabIdIndex(settings, mediaMode, mediaMode ? 3 : 2);
 }
 
 int FileTrayTabIndex(const Settings& settings) {
-    if (!settings.fileTrayModule) {
-        return -1;
-    }
-    return 2 + (settings.weather ? 1 : 0) + (settings.hardwareMonitorModule ? 1 : 0) +
-           MediaTabIndex(settings);
+    if (!settings.fileTrayModule) return -1;
+    const bool mediaMode = g_lyricsTabAvailable.load(std::memory_order_relaxed);
+    return FindTabIdIndex(settings, mediaMode, 4);
 }
 
 int ControlCenterTabIndex(const Settings& settings) {
-    if (!settings.controlCenterModule) {
-        return -1;
-    }
-    return 2 + (settings.weather ? 1 : 0) + (settings.hardwareMonitorModule ? 1 : 0) +
-           (settings.fileTrayModule ? 1 : 0) + MediaTabIndex(settings);
+    if (!settings.controlCenterModule) return -1;
+    const bool mediaMode = g_lyricsTabAvailable.load(std::memory_order_relaxed);
+    return FindTabIdIndex(settings, mediaMode, 6);
 }
 
 // Moves the dashboard one tab (+1 = next, -1 = previous). Clamped at both ends:
@@ -2808,6 +2848,8 @@ void LoadSettings() {
     next.gameOverlayCompact = Wh_GetIntSetting(L"Modules.GameOverlayCompact") != 0;
     next.notchlySkin = GetStringSettingCopy(L"Notchly.Skin");
     if (next.notchlySkin.empty()) next.notchlySkin = L"none";
+    next.tabOrder = GetStringSettingCopy(L"Notchly.TabOrder");
+    if (next.tabOrder.empty()) next.tabOrder = L"media,calendar,weather,hardware,files,control,lyrics";
     next.controlCenterModule = Wh_GetIntSetting(L"Notchly.ControlCenterModule") != 0;
     next.shamsiCalendar = Wh_GetIntSetting(L"Notchly.ShamsiCalendar") != 0;
     next.smartCopy = Wh_GetIntSetting(L"Notchly.SmartCopy") != 0;
@@ -16457,29 +16499,60 @@ class Renderer {
             textBrush_->SetOpacity(0.96f);
             mutedBrush_->SetOpacity(0.75f);
         } else {
-            // Unsynced (plain) lyrics: a simple static list with full Persian RTL support.
-            const float lineHeight = 19.0f * scale;
-            const size_t maxLines = std::min<size_t>(
-                state.lyrics.lines.size(),
-                static_cast<size_t>((bodyRect.bottom - bodyRect.top) / lineHeight));
-
-            textBrush_->SetOpacity(0.82f);
-            for (size_t i = 0; i < maxLines; ++i) {
-                D2D1_RECT_F lineRect = D2D1::RectF(
-                    bodyRect.left, bodyRect.top + i * lineHeight,
-                    bodyRect.right, bodyRect.top + (i + 1) * lineHeight);
-                const std::wstring& line = state.lyrics.lines[i].text;
-                if (textFormat_) {
-                    textFormat_->SetReadingDirection(HasRtlChars(line) ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
-                                                                       : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
-                    textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-                }
-                target_->DrawTextW(line.c_str(), static_cast<UINT32>(line.size()), textFormat_.Get(),
-                                   lineRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            // Unsynced (plain) lyrics (common for Persian tracks):
+            // 1) Auto-scrolls smoothly with song playback progress (position / duration)
+            // 2) Fully supports Alt + Scroll manual line navigation without snapping back!
+            const std::wstring plainTrackKey = state.lyrics.matchedArtist + L"|" + state.lyrics.matchedTitle;
+            if (plainTrackKey != lyricsScrollTrackKey_) {
+                lyricsScrollTrackKey_ = plainTrackKey;
+                g_lyricsManualScrollLines.store(0, std::memory_order_relaxed);
+                g_lyricsManualScrollUntil.store(0.0, std::memory_order_relaxed);
             }
-            if (textFormat_) {
-                textFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
-                textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+
+            const int totalLines = static_cast<int>(state.lyrics.lines.size());
+            float autoLine = 0.0f;
+            if (state.media.endTicks > 0 && totalLines > 1) {
+                double curSec = state.media.positionTicks / 10000000.0;
+                if (state.media.playing && state.media.lastUpdatedTicks > 0) {
+                    curSec += (GetTickCount64() - state.media.lastUpdatedTicks) / 1000.0;
+                }
+                const double durSec = state.media.endTicks / 10000000.0;
+                const float frac = Clamp(static_cast<float>(curSec / std::max(1.0, durSec)), 0.0f, 1.0f);
+                autoLine = frac * static_cast<float>(totalLines - 1);
+            }
+            const int manualLines = g_lyricsManualScrollLines.load(std::memory_order_relaxed);
+            const float centerLineF = Clamp(autoLine + static_cast<float>(manualLines), 0.0f,
+                                            static_cast<float>(std::max(0, totalLines - 1)));
+            const int centerIdx = static_cast<int>(std::floor(centerLineF));
+            const float lineHeight = 26.0f * scale;
+            const float centerY = (bodyRect.top + bodyRect.bottom) * 0.5f;
+
+            for (int offset = -3; offset <= 3; ++offset) {
+                const int idx = centerIdx + offset;
+                if (idx < 0 || idx >= totalLines) continue;
+                const float dist = static_cast<float>(idx) - centerLineF;
+                const float y = centerY + dist * lineHeight;
+                if (y < bodyRect.top - lineHeight * 0.4f || y > bodyRect.bottom + lineHeight * 0.4f) continue;
+
+                const float focus = Clamp(1.0f - std::fabs(dist) / 2.6f, 0.0f, 1.0f);
+                const std::wstring& line = state.lyrics.lines[idx].text;
+                const bool isRtl = HasRtlChars(line);
+                D2D1_RECT_F lineRect = D2D1::RectF(
+                    bodyRect.left, y - lineHeight * 0.5f,
+                    bodyRect.right, y + lineHeight * 0.5f);
+
+                IDWriteTextFormat* fmt = (std::fabs(dist) < 0.55f && boldTextFormat_)
+                    ? boldTextFormat_.Get() : textFormat_.Get();
+                if (fmt) {
+                    fmt->SetReadingDirection(isRtl ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                   : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                    fmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    textBrush_->SetOpacity(0.28f + 0.70f * focus);
+                    target_->DrawTextW(line.c_str(), static_cast<UINT32>(line.size()), fmt,
+                                       lineRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    fmt->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                    if (fmt == boldTextFormat_.Get()) fmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                }
             }
             textBrush_->SetOpacity(0.96f);
         }
@@ -16791,14 +16864,8 @@ class Renderer {
                                    dashFadeLayer);
             }
 
-            // Expanded Mode. Order must match ActiveTabCount()/FileTrayTabIndex().
-            std::vector<int> activeTabs;
-            activeTabs.push_back(3); // Time (shown first when the island expands/on hover)
-            activeTabs.push_back(0); // Calendar
-            if (settings.weather) activeTabs.push_back(1);
-            if (settings.hardwareMonitorModule) activeTabs.push_back(2);
-            if (settings.fileTrayModule) activeTabs.push_back(4);
-            if (settings.controlCenterModule) activeTabs.push_back(6);
+            // Expanded Mode: honors user's Notchly.TabOrder from Settings Studio!
+            std::vector<int> activeTabs = BuildOrderedTabs(settings, false);
 
             int maxTabs = static_cast<int>(activeTabs.size());
             int tabIdx = NormalizedTabIndex(settings);
@@ -17362,18 +17429,8 @@ class Renderer {
         if (expandedAlpha > 0.01f && mask && layer) {
             target_->PushLayer(D2D1::LayerParameters(rect, mask.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), expandedAlpha, nullptr, D2D1_LAYER_OPTIONS_NONE), layer);
 
-            // Order must match ActiveTabCount()/FileTrayTabIndex().
-            std::vector<int> activeTabs;
-            // Lyrics goes first when pinned; otherwise it stays last. Must match MediaTabIndex().
-            const bool lyricsFirst = settings.lyricsPinnedFirst && settings.lyrics;
-            if (lyricsFirst) activeTabs.push_back(5);  // Lyrics (pinned first)
-            activeTabs.push_back(0); // Media
-            activeTabs.push_back(1); // Calendar
-            if (settings.weather) activeTabs.push_back(2);
-            if (settings.hardwareMonitorModule) activeTabs.push_back(3);
-            if (settings.fileTrayModule) activeTabs.push_back(4);
-            if (settings.controlCenterModule) activeTabs.push_back(6);
-            if (settings.lyrics && !lyricsFirst) activeTabs.push_back(5);  // Lyrics (last)
+            // Expanded Media Mode: honors user's Notchly.TabOrder from Settings Studio!
+            std::vector<int> activeTabs = BuildOrderedTabs(settings, true);
 
             // Same settings object as the list above, so the index can't be
             // normalised against a tab set that no longer matches.
@@ -24692,15 +24749,15 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
             if (delta == 0) return 0;
 
-            // Notchly v3.1 Alt + Scroll:
-            // - On Lyrics tab: smoothly scroll lyrics up/down
+            // Notchly v3.1.1 Alt + Scroll (MUST use GetAsyncKeyState on WS_EX_NOACTIVATE overlay!):
+            // - On Lyrics tab: smoothly scroll synced OR plain Persian lyrics up/down
             // - Elsewhere: adjust active media app's per-app WASAPI volume (never touches system master!)
-            if ((GetKeyState(VK_MENU) & 0x8000) != 0) {
-                const bool onLyrics = (NowSeconds() - g_lastLyricsViewTime.load(std::memory_order_relaxed)) < 0.35;
+            if ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) {
+                const bool onLyrics = (NowSeconds() - g_lastLyricsViewTime.load(std::memory_order_relaxed)) < 0.6;
                 if (onLyrics) {
                     const int step = (delta > 0) ? -1 : 1;
                     g_lyricsManualScrollLines.fetch_add(step, std::memory_order_relaxed);
-                    g_lyricsManualScrollUntil.store(NowSeconds() + 4.5, std::memory_order_relaxed);
+                    g_lyricsManualScrollUntil.store(NowSeconds() + 6.0, std::memory_order_relaxed);
                     g_layoutDirty = true;
                     return 0;
                 }
@@ -25680,7 +25737,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // Ctrl+hover see-through: holding Ctrl while hovering makes the island
         // transparent and click-through in ANY state, so clicks pass through
         // to windows underneath. Releasing Ctrl or moving away restores it.
-        const bool ctrlHeld = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+        const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
         const bool ctrlHoverCT = hover && ctrlHeld && !g_lookupUi.open;
 
         SetClickThrough(hwnd, (primary.kind == IslandKind::Idle && !draggingOrHover && !pinned) ||

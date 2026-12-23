@@ -9,7 +9,7 @@
 #define WH_MOD_ID L"notchly"
 #endif
 #ifndef WH_MOD_VERSION
-#define WH_MOD_VERSION L"3.1.0"
+#define WH_MOD_VERSION L"3.1.1"
 #endif
 #include <cstdio>
 #include <cstring>

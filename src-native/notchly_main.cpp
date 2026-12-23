@@ -152,7 +152,7 @@ static bool DownloadFileWinHttp(const std::wstring& url, const std::wstring& des
     uc.lpszUrlPath = path;  uc.dwUrlPathLength = ARRAYSIZE(path);
     if (!WinHttpCrackUrl(url.c_str(), (DWORD)url.size(), 0, &uc)) return false;
 
-    HINTERNET hSess = WinHttpOpen(L"Notchly/3.1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    HINTERNET hSess = WinHttpOpen(L"Notchly/3.1.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSess) return false;
     WinHttpSetTimeouts(hSess, 8000, 10000, 10000, 30000);
 
@@ -201,7 +201,7 @@ static bool DownloadFileWinHttp(const std::wstring& url, const std::wstring& des
 }
 
 void RunUpdateCheck(bool silent) {
-    HINTERNET hSess = WinHttpOpen(L"Notchly/3.1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    HINTERNET hSess = WinHttpOpen(L"Notchly/3.1.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSess) { g_updateInFlight = false; return; }
 
     std::string body;
@@ -228,7 +228,7 @@ void RunUpdateCheck(bool silent) {
     WinHttpCloseHandle(hSess);
 
     std::string tag = ExtractJsonField(body, "tag_name");
-    if (!tag.empty() && IsNewerVersion(tag, "3.1.0")) {
+    if (!tag.empty() && IsNewerVersion(tag, "3.1.1")) {
         const bool silentAutoInstall = (NotchlyStore::GetInt(L"Notchly.SilentAutoUpdate", 1) != 0);
         bool proceed = silent && silentAutoInstall;
         if (!proceed) {
