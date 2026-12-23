@@ -37,38 +37,48 @@
   }
 
   .app {
-    display: flex; width: 100%; height: 100%;
+    display: flex; flex-direction: column; width: 100%; height: 100%;
+    border: 1px solid rgba(255,255,255,0.09); border-radius: 10px; overflow: hidden;
   }
+
+  /* ── Custom Frameless Titlebar ───────────────────────── */
+  .titlebar {
+    height: 36px; flex-shrink: 0;
+    background: #13131a;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6px 0 14px;
+    cursor: default;
+  }
+  .titlebar-drag {
+    flex: 1; height: 100%; display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 600; color: var(--text-secondary);
+  }
+  .titlebar-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+  }
+  .win-btns { display: flex; gap: 2px; height: 100%; align-items: center; }
+  .win-btn {
+    width: 34px; height: 26px; border: none; border-radius: 6px;
+    background: transparent; color: var(--text-secondary);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background 0.12s ease, color 0.12s ease;
+  }
+  .win-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .win-btn.close:hover { background: #e81123; color: #fff; }
+  .win-btn svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+  .workspace { display: flex; flex: 1; min-height: 0; }
 
   /* ── Sidebar ─────────────────────────────────────────── */
   .sidebar {
-    width: 238px; flex-shrink: 0;
+    width: 226px; flex-shrink: 0;
     background: var(--bg-sidebar);
     border-inline-end: 1px solid var(--border);
     display: flex; flex-direction: column;
-    padding: 18px 12px 14px;
+    padding: 12px 10px 12px;
   }
-  .brand {
-    display: flex; align-items: center; gap: 11px;
-    padding: 4px 8px 16px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 12px;
-  }
-  .brand-pill {
-    width: 38px; height: 22px; border-radius: 11px;
-    background: #060608;
-    border: 1px solid rgba(255,255,255,0.18);
-    display: flex; align-items: center; justify-content: flex-end;
-    padding: 0 5px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-  }
-  .brand-dot {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: linear-gradient(135deg, #38bdf8, #818cf8);
-    box-shadow: 0 0 8px #38bdf8;
-  }
-  .brand-meta h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-  .brand-meta span { font-size: 11px; color: var(--text-secondary); }
 
   .nav { display: flex; flex-direction: column; gap: 3px; flex: 1; overflow-y: auto; }
   .nav-item {
@@ -96,6 +106,7 @@
   .ic-pink   { background: linear-gradient(145deg, #ff375f, #c81d42); }
   .ic-amber  { background: linear-gradient(145deg, #ff9f0a, #d17400); }
   .ic-teal   { background: linear-gradient(145deg, #32ade6, #0071a4); }
+  .ic-yellow { background: linear-gradient(145deg, #ffd60a, #cc9b00); color: #1c1c1e; }
   .ic-green  { background: linear-gradient(145deg, #30d158, #1c963b); }
 
   .sidebar-footer {
@@ -234,6 +245,15 @@
     box-shadow: 0 0 24px rgba(56, 189, 248, 0.32), inset 0 0 14px rgba(56, 189, 248, 0.14);
     border-color: rgba(56, 189, 248, 0.45) !important;
   }
+  .preview-pill.finish-tilt3d {
+    transform: perspective(260px) rotateX(8deg) rotateY(-4deg);
+    box-shadow: 0 14px 30px rgba(0,0,0,0.72), inset 0 1.5px 0 rgba(255,255,255,0.34);
+    border-color: rgba(255,255,255,0.22) !important;
+  }
+  .preview-pill.finish-aurora2d {
+    border: 1.5px solid rgba(94, 234, 212, 0.55) !important;
+    box-shadow: 0 0 22px rgba(45, 212, 191, 0.32), inset 0 -6px 14px rgba(168, 85, 247, 0.25);
+  }
   .preview-time { font-weight: 700; font-size: 13px; letter-spacing: 0.01em; }
   .preview-div { width: 1px; height: 14px; background: rgba(255,255,255,0.18); }
   .preview-weather { font-size: 12.5px; opacity: 0.85; }
@@ -245,7 +265,25 @@
   .choice-grid {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 14px 16px;
   }
+  .choice-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
   .choice-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .order-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px; border-bottom: 1px solid var(--border);
+  }
+  .order-row:last-child { border-bottom: none; }
+  .order-btns { display: flex; gap: 4px; }
+  .order-btns button {
+    width: 26px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg-elevated); color: var(--text-primary); cursor: pointer; font-size: 11px;
+  }
+  .order-btns button:hover { background: #333345; }
+  .note-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 11px;
+    padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+  }
+  .note-card.done .note-txt { text-decoration: line-through; color: var(--text-muted); }
+  .note-txt { flex: 1; font-size: 13px; user-select: text; -webkit-user-select: text; }
   .choice-card {
     background: #14141b; border: 1.5px solid var(--border);
     border-radius: 11px; padding: 11px 10px; cursor: pointer;
@@ -345,16 +383,22 @@
 </head>
 <body>
 <div class="app">
+  <!-- ── Custom Frameless Titlebar ── -->
+  <header class="titlebar" id="titlebar">
+    <div class="titlebar-drag" id="titlebarDrag">
+      <span class="titlebar-dot"></span>
+      <span>Notchly</span>
+    </div>
+    <div class="win-btns">
+      <button class="win-btn" id="btnWinMin" title="Minimize"><svg viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6"/></svg></button>
+      <button class="win-btn" id="btnWinMax" title="Maximize"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.2"/></svg></button>
+      <button class="win-btn close" id="btnWinClose" title="Close"><svg viewBox="0 0 12 12"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg></button>
+    </div>
+  </header>
+
+  <div class="workspace">
   <!-- ── Sidebar ── -->
   <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-pill"><div class="brand-dot"></div></div>
-      <div class="brand-meta">
-        <h1>Notchly Studio</h1>
-        <span id="verLabel">v3.0.0 · Native Engine</span>
-      </div>
-    </div>
-
     <nav class="nav" id="nav">
       <button class="nav-item active" data-tab="general">
         <span class="nav-icon ic-blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
@@ -379,6 +423,10 @@
       <button class="nav-item" data-tab="clipboard">
         <span class="nav-icon ic-teal"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>
         <span data-i18n="nav_clipboard">Clipboard History</span>
+      </button>
+      <button class="nav-item" data-tab="notes">
+        <span class="nav-icon ic-yellow"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
+        <span data-i18n="nav_notes">Quick Notes</span>
       </button>
       <button class="nav-item" data-tab="system">
         <span class="nav-icon ic-green"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
@@ -484,9 +532,9 @@
         </div>
       </div>
 
-      <div class="section-label" data-i18n="sec_finish">Hardware Finish</div>
+      <div class="section-label" data-i18n="sec_finish">Hardware Finish & Effects</div>
       <div class="card">
-        <div class="choice-grid cols-4" data-choice="Notchly.Skin">
+        <div class="choice-grid cols-3" data-choice="Notchly.Skin">
           <div class="choice-card" data-val="obsidian">
             <div class="c-title">Obsidian</div>
             <div class="c-sub">Pure matte</div>
@@ -502,6 +550,14 @@
           <div class="choice-card" data-val="ambient">
             <div class="c-title">Ambient</div>
             <div class="c-sub">Album chroma</div>
+          </div>
+          <div class="choice-card" data-val="tilt3d">
+            <div class="c-title">3D Depth Sheen</div>
+            <div class="c-sub">Cursor-reactive 3D</div>
+          </div>
+          <div class="choice-card" data-val="aurora2d">
+            <div class="c-title">Aurora Wave</div>
+            <div class="c-sub">Flowing 2D light</div>
           </div>
         </div>
       </div>
@@ -521,6 +577,16 @@
           <div class="slider-wrap">
             <input type="range" id="rngScale" min="80" max="135" step="5" value="100">
             <span class="slider-val" id="valScale">100%</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_offsety">Vertical Height (Offset Y)</div>
+            <div class="row-desc" data-i18n="desc_offsety">Distance from screen edge in iPhone Pill & Win11 Flyout modes</div>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="rngOffsetY" min="0" max="64" step="2" value="0">
+            <span class="slider-val" id="valOffsetY">0 px</span>
           </div>
         </div>
         <div class="row">
@@ -751,6 +817,21 @@
       <div class="clip-list" id="clipList"></div>
     </section>
 
+    <!-- 6B. QUICK NOTES -->
+    <section class="page" id="page-notes">
+      <div class="page-header">
+        <div class="page-title" data-i18n="nav_notes">Quick Notes</div>
+        <div class="page-sub" data-i18n="sub_notes">Fast personal notes & checklist synced with Notchly</div>
+      </div>
+      <div class="card">
+        <div class="search-bar">
+          <input class="search-input" id="noteInput" type="text" placeholder="Write a quick note and press Enter...">
+          <button class="btn btn-primary" id="btnAddNote" data-i18n="btn_add">Add</button>
+        </div>
+      </div>
+      <div class="clip-list" id="notesList"></div>
+    </section>
+
     <!-- 7. MODULES & PERFORMANCE -->
     <section class="page" id="page-system">
       <div class="page-header">
@@ -820,8 +901,11 @@
         </div>
       </div>
 
+      <div class="section-label" data-i18n="sec_taborder">Dashboard Scroll Order</div>
+      <div class="card" id="tabOrderList"></div>
+
       <div class="card" style="padding:14px 16px;">
-        <div style="font-weight:600;margin-bottom:3px;">Notchly v3.0.0 — Pure Native C++ / Direct2D Dynamic Island</div>
+        <div style="font-weight:600;margin-bottom:3px;">Notchly v3.1.0 — Pure Native C++ / Direct2D Dynamic Island</div>
         <div style="font-size:11.8px;color:var(--text-secondary);">
           MIT License · Built by AmirAbbas · Island Engine inspired by devcode90/Dynamic-Island-for-Windows & raminturne/peeky.<br>
           Settings Studio runs on-demand and releases 100% of WebView2 memory when closed.
@@ -829,6 +913,7 @@
       </div>
     </section>
   </main>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -849,7 +934,10 @@ const I18N = {
   en: {
     nav_general: 'General', nav_appearance: 'Appearance', nav_behavior: 'Auto-Hide & Behavior',
     nav_media: 'Media & Lyrics', nav_weather: 'Weather & Calendar', nav_clipboard: 'Clipboard History',
-    nav_system: 'Modules & Performance',
+    nav_notes: 'Quick Notes', nav_system: 'Modules & Performance',
+    sub_notes: 'Fast personal notes & checklist synced with Notchly',
+    btn_add: 'Add', sec_taborder: 'Dashboard Scroll Order',
+    lbl_offsety: 'Vertical Height (Offset Y)', desc_offsety: 'Distance from screen edge in iPhone Pill & Win11 Flyout modes',
     sub_general: 'Position, startup, notifications & updates',
     sub_appearance: 'Shape, hardware finish, color palette & sizing',
     sub_behavior: 'Zero-lag hover wake, fullscreen & video auto-hide',
@@ -902,7 +990,10 @@ const I18N = {
   fa: {
     nav_general: 'عمومی', nav_appearance: 'ظاهر و تم', nav_behavior: 'اتوهاید و رفتار',
     nav_media: 'موزیک و متن آهنگ', nav_weather: 'آب‌وهوا و تقویم', nav_clipboard: 'تاریخچه کلیپ‌بورد',
-    nav_system: 'ماژول‌ها و عملکرد',
+    nav_notes: 'یادداشت سریع', nav_system: 'ماژول‌ها و عملکرد',
+    sub_notes: 'یادداشت‌ها و چک‌لیست سریع همگام با ناچلی',
+    btn_add: 'افزودن', sec_taborder: 'ترتیب تب‌ها هنگام اسکرول',
+    lbl_offsety: 'ارتفاع از لبه صفحه (Offset Y)', desc_offsety: 'تنظیم ارتفاع قرارگیری جزیره در حالت آیفون و ویندوز ۱۱',
     sub_general: 'موقعیت نمایش، اجرای خودکار، نوتیفیکیشن و آپدیت',
     sub_appearance: 'فرم جزیره، جنس بدنه، پالت رنگی و ابعاد',
     sub_behavior: 'مخفی شدن خودکار بدون لگ، حالت تمام‌صفحه و ویدیو',
@@ -1012,6 +1103,8 @@ function updatePreview() {
   if (finish === 'glass') pill.classList.add('finish-glass');
   if (finish === 'intelligence') pill.classList.add('finish-intelligence');
   if (finish === 'ambient') pill.classList.add('finish-ambient');
+  if (finish === 'tilt3d') pill.classList.add('finish-tilt3d');
+  if (finish === 'aurora2d') pill.classList.add('finish-aurora2d');
 
   pill.style.setProperty('--pv-bg', pal.bg);
   pill.style.backgroundColor = pal.bg;
@@ -1069,6 +1162,12 @@ function syncUI() {
   const opPct = Number(S['Themes.PillOpacity'] ?? 96);
   document.getElementById('rngOpacity').value = opPct;
   document.getElementById('valOpacity').textContent = opPct + '%';
+
+  const offY = Number(S['Appearance.OffsetY'] ?? 0);
+  document.getElementById('rngOffsetY').value = offY;
+  document.getElementById('valOffsetY').textContent = offY + ' px';
+
+  renderTabOrder();
 
   const fah = String(S['Modules.WeatherFahrenheit'] ?? 0);
   document.querySelectorAll('#segTempUnit button').forEach(b => b.classList.toggle('active', b.dataset.val === fah));
@@ -1144,6 +1243,98 @@ function esc(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// ── Custom Frameless Window Controls ──
+document.getElementById('titlebarDrag').onmousedown = (e) => {
+  if (e.button === 0) send({ cmd: 'dragWindow' });
+};
+document.getElementById('titlebarDrag').ondblclick = () => send({ cmd: 'winMax' });
+document.getElementById('btnWinMin').onclick = () => send({ cmd: 'winMin' });
+document.getElementById('btnWinMax').onclick = () => send({ cmd: 'winMax' });
+document.getElementById('btnWinClose').onclick = () => send({ cmd: 'winClose' });
+
+const TAB_LABELS = {
+  media: { en: 'Media / Clock', fa: 'موزیک و ساعت' },
+  calendar: { en: 'Calendar', fa: 'تقویم' },
+  weather: { en: 'Weather', fa: 'آب‌وهوا' },
+  hardware: { en: 'Hardware Monitor', fa: 'مانیتور سخت‌افزار' },
+  files: { en: 'File Tray', fa: 'سینی فایل' },
+  control: { en: 'Control Center', fa: 'کنترل سنتر' },
+  lyrics: { en: 'Synced Lyrics', fa: 'متن آهنگ' },
+};
+
+function renderTabOrder() {
+  const box = document.getElementById('tabOrderList');
+  if (!box) return;
+  const raw = (S['Notchly.TabOrder'] || 'media,calendar,weather,hardware,files,control,lyrics').split(',').filter(Boolean);
+  box.innerHTML = '';
+  raw.forEach((id, idx) => {
+    const lbl = (TAB_LABELS[id] && TAB_LABELS[id][activeLang === 'fa' ? 'fa' : 'en']) || id;
+    const row = document.createElement('div');
+    row.className = 'order-row';
+    row.innerHTML = `<span style="font-weight:500;">${idx + 1}. ${esc(lbl)}</span>
+      <div class="order-btns">
+        <button class="btn-up" ${idx === 0 ? 'disabled' : ''}>▲</button>
+        <button class="btn-dn" ${idx === raw.length - 1 ? 'disabled' : ''}>▼</button>
+      </div>`;
+    row.querySelector('.btn-up').onclick = () => {
+      if (idx === 0) return;
+      [raw[idx - 1], raw[idx]] = [raw[idx], raw[idx - 1]];
+      S['Notchly.TabOrder'] = raw.join(',');
+      send({ cmd: 'setStr', key: 'Notchly.TabOrder', val: S['Notchly.TabOrder'] });
+      renderTabOrder();
+    };
+    row.querySelector('.btn-dn').onclick = () => {
+      if (idx >= raw.length - 1) return;
+      [raw[idx + 1], raw[idx]] = [raw[idx], raw[idx + 1]];
+      S['Notchly.TabOrder'] = raw.join(',');
+      send({ cmd: 'setStr', key: 'Notchly.TabOrder', val: S['Notchly.TabOrder'] });
+      renderTabOrder();
+    };
+    box.appendChild(row);
+  });
+}
+
+function renderNotes(items) {
+  const box = document.getElementById('notesList');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!items || !items.length) {
+    box.innerHTML = `<div class="empty-state">${activeLang === 'fa' ? 'هنوز یادداشتی ثبت نشده است.' : 'No notes yet. Type above and press Enter.'}</div>`;
+    return;
+  }
+  items.forEach((n, idx) => {
+    const el = document.createElement('div');
+    el.className = 'note-card' + (n.done ? ' done' : '');
+    el.innerHTML = `<input type="checkbox" ${n.done ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--green);cursor:pointer;">
+      <div class="note-txt">${esc(n.text)}</div>
+      <span style="font-size:11px;color:var(--text-muted);">${esc(n.timeLabel)}</span>
+      <button class="btn btn-danger" style="padding:4px 9px;font-size:11.5px;">×</button>`;
+    el.querySelector('input').onchange = () => send({ cmd: 'toggleNote', index: idx });
+    el.querySelector('button').onclick = () => send({ cmd: 'deleteNote', index: idx });
+    box.appendChild(el);
+  });
+}
+
+document.getElementById('btnAddNote').onclick = () => {
+  const inp = document.getElementById('noteInput');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = '';
+  send({ cmd: 'addNote', text: txt });
+};
+document.getElementById('noteInput').onkeydown = (e) => {
+  if (e.key === 'Enter') document.getElementById('btnAddNote').click();
+};
+
+document.getElementById('rngOffsetY').oninput = (e) => {
+  document.getElementById('valOffsetY').textContent = e.target.value + ' px';
+};
+document.getElementById('rngOffsetY').onchange = (e) => {
+  const val = Number(e.target.value);
+  S['Appearance.OffsetY'] = val;
+  send({ cmd: 'setInt', key: 'Appearance.OffsetY', val });
+};
+
 // ── Event Wiring ──
 buildPalettes();
 
@@ -1155,6 +1346,7 @@ document.querySelectorAll('.nav-item').forEach(btn => {
     const tab = btn.dataset.tab;
     document.getElementById('page-' + tab).classList.add('active');
     if (tab === 'clipboard') send({ cmd: 'getClipHistory' });
+    if (tab === 'notes') send({ cmd: 'getNotes' });
   };
 });
 
@@ -1271,6 +1463,8 @@ if (window.chrome && window.chrome.webview) {
       renderCityResults(msg.cities || []);
     } else if (msg.type === 'clipHistory') {
       renderClipHistory(msg.items || []);
+    } else if (msg.type === 'notes') {
+      renderNotes(msg.items || []);
     }
   });
   send({ cmd: 'ready' });

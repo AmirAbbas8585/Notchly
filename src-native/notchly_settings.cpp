@@ -164,6 +164,7 @@ std::string BuildInitPayloadJson() {
         L"Animations.TargetFPS",
         L"Themes.ThemePreset",
         L"Notchly.Skin",
+        L"Notchly.TabOrder",
         L"Modules.WeatherCity",
         L"Modules.WeatherLat",
         L"Modules.WeatherLon",
@@ -171,6 +172,7 @@ std::string BuildInitPayloadJson() {
     const wchar_t* intKeys[] = {
         L"Notchly.LaunchAtStartup",
         L"Notchly.SilentAutoUpdate",
+        L"Appearance.OffsetY",
         L"Themes.PillOpacity",
         L"Themes.DropShadow",
         L"Behavior.AutoHideFullscreen",
@@ -212,6 +214,20 @@ std::string BuildInitPayloadJson() {
         oss << JsonQuoteW(k) << ":" << val;
     }
     oss << "}}";
+    return oss.str();
+}
+
+std::string BuildNotesJson() {
+    auto notes = NotchlyNotes_Load();
+    std::ostringstream oss;
+    oss << "{\"type\":\"notes\",\"items\":[";
+    for (size_t i = 0; i < notes.size(); ++i) {
+        if (i > 0) oss << ",";
+        oss << "{\"text\":" << JsonQuoteW(notes[i].text)
+            << ",\"timeLabel\":" << JsonQuoteW(notes[i].timeLabel)
+            << ",\"done\":" << (notes[i].done ? "true" : "false") << "}";
+    }
+    oss << "]}";
     return oss.str();
 }
 
@@ -394,6 +410,47 @@ HRESULT STDMETHODCALLTYPE WebMessageHandler::Invoke(ICoreWebView2*, ICoreWebView
         NotchlyClip_CopyToClipboard(txt);
     } else if (cmd == "clearClipHistory") {
         NotchlyClip_Clear();
+    } else if (cmd == "getNotes") {
+        PostJsonToWebView(NotchlyStore::Utf8ToWide(BuildNotesJson()));
+    } else if (cmd == "addNote") {
+        std::wstring txt = NotchlyStore::Utf8ToWide(GetJsonStr(msg, "text"));
+        if (!txt.empty()) {
+            auto notes = NotchlyNotes_Load();
+            SYSTEMTIME st{}; GetLocalTime(&st);
+            wchar_t tbuf[16]; swprintf_s(tbuf, L"%02d:%02d", st.wHour, st.wMinute);
+            notes.insert(notes.begin(), NotchlyNoteItem{txt, tbuf, false});
+            NotchlyNotes_Save(notes);
+            PostJsonToWebView(NotchlyStore::Utf8ToWide(BuildNotesJson()));
+        }
+    } else if (cmd == "toggleNote") {
+        int idx = GetJsonInt(msg, "index", -1);
+        auto notes = NotchlyNotes_Load();
+        if (idx >= 0 && idx < (int)notes.size()) {
+            notes[idx].done = !notes[idx].done;
+            NotchlyNotes_Save(notes);
+            PostJsonToWebView(NotchlyStore::Utf8ToWide(BuildNotesJson()));
+        }
+    } else if (cmd == "deleteNote") {
+        int idx = GetJsonInt(msg, "index", -1);
+        auto notes = NotchlyNotes_Load();
+        if (idx >= 0 && idx < (int)notes.size()) {
+            notes.erase(notes.begin() + idx);
+            NotchlyNotes_Save(notes);
+            PostJsonToWebView(NotchlyStore::Utf8ToWide(BuildNotesJson()));
+        }
+    } else if (cmd == "dragWindow") {
+        if (g_studio.hwnd) {
+            ReleaseCapture();
+            SendMessageW(g_studio.hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+        }
+    } else if (cmd == "winMin") {
+        if (g_studio.hwnd) ShowWindow(g_studio.hwnd, SW_MINIMIZE);
+    } else if (cmd == "winMax") {
+        if (g_studio.hwnd) {
+            ShowWindow(g_studio.hwnd, IsZoomed(g_studio.hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+        }
+    } else if (cmd == "winClose") {
+        if (g_studio.hwnd) PostMessageW(g_studio.hwnd, WM_CLOSE, 0, 0);
     } else if (cmd == "testNotif") {
         NotchlyIsland_NotifyToast(L"Notchly v3.0", L"سلام! نوتیفیکیشن فارسی و انگلیسی با موفقیت کار می‌کند");
     } else if (cmd == "checkUpdate") {
@@ -404,6 +461,28 @@ HRESULT STDMETHODCALLTYPE WebMessageHandler::Invoke(ICoreWebView2*, ICoreWebView
 
 LRESULT CALLBACK StudioWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+        case WM_NCCALCSIZE:
+            if (wp == TRUE) return 0; // True frameless window with full custom dark titlebar
+            break;
+
+        case WM_NCHITTEST: {
+            POINT pt{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
+            RECT wr{};
+            GetWindowRect(hwnd, &wr);
+            constexpr int b = 6;
+            bool left = pt.x < wr.left + b, right = pt.x >= wr.right - b;
+            bool top = pt.y < wr.top + b, bottom = pt.y >= wr.bottom - b;
+            if (top && left) return HTTOPLEFT;
+            if (top && right) return HTTOPRIGHT;
+            if (bottom && left) return HTBOTTOMLEFT;
+            if (bottom && right) return HTBOTTOMRIGHT;
+            if (left) return HTLEFT;
+            if (right) return HTRIGHT;
+            if (top) return HTTOP;
+            if (bottom) return HTBOTTOM;
+            return HTCLIENT;
+        }
+
         case WM_SIZE:
             if (g_studio.controller) {
                 RECT rc{};
@@ -495,16 +574,18 @@ void NotchlySettings_Open(int initialTab) {
 
     HWND hwnd = CreateWindowExW(
         0, kStudioClass, L"Notchly Settings Studio",
-        WS_OVERLAPPEDWINDOW,
+        WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX,
         sx, sy, winW, winH,
         nullptr, nullptr, hInst, nullptr);
     if (!hwnd) return;
 
     g_studio.hwnd = hwnd;
 
-    // Enable native Windows 11 dark title bar
+    // Native Windows 11 rounded corners + dark mode shadow
     BOOL dark = TRUE;
     DwmSetWindowAttribute(hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
+    DWORD cornerPref = 2 /*DWMWCP_ROUND*/;
+    DwmSetWindowAttribute(hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, &cornerPref, sizeof(cornerPref));
 
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);

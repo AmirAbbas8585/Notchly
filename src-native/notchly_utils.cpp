@@ -654,7 +654,7 @@ std::vector<WeatherCityResult> NotchlyWeather_SearchCities(const std::wstring& q
             r.lat = lat;
             r.lon = lon;
             r.displayLabel = name;
-            if (!admin1.empty() && admin1 != name) r.displayLabel += L", " + admin1;
+            // Keep label clean & concise ("Semnan, Iran" instead of "Semnan, Semnan Province, Iran")
             if (!country.empty()) r.displayLabel += L", " + country;
             out.push_back(std::move(r));
         }

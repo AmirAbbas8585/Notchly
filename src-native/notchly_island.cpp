@@ -1180,6 +1180,15 @@ Settings GetSettingsCopy() {
 }
 
 std::mutex g_stateMutex;
+struct LyricLineHit {
+    int64_t timeMs = 0;
+    float topY = 0.0f;
+    float bottomY = 0.0f;
+};
+std::vector<LyricLineHit> g_visibleLyricHits;
+std::atomic<int> g_lyricsManualScrollLines{0};
+std::atomic<double> g_lyricsManualScrollUntil{0.0};
+
 SharedState g_state;
 std::deque<NotificationSnapshot> g_notificationQueue;
 std::atomic<uint64_t> g_artGenerationCounter = 0;
@@ -2280,7 +2289,16 @@ bool IsForegroundFullscreen(HWND targetHwnd) {
     wchar_t className[256] = {};
     GetClassNameW(fg, className, 256);
     if (wcscmp(className, L"WorkerW") == 0 || wcscmp(className, L"Progman") == 0 ||
-        wcscmp(className, L"Shell_TrayWnd") == 0) {
+        wcscmp(className, L"Shell_TrayWnd") == 0 ||
+        wcscmp(className, L"CabinetWClass") == 0 ||
+        wcscmp(className, L"ExploreWClass") == 0 ||
+        wcscmp(className, L"ApplicationFrameWindow") == 0) {
+        return false;
+    }
+
+    // Normal maximized desktop windows (with titlebar/caption & thickframe) are NOT fullscreen games/videos
+    const LONG_PTR winStyle = GetWindowLongPtrW(fg, GWL_STYLE);
+    if ((winStyle & WS_MAXIMIZE) && (winStyle & WS_CAPTION) && (winStyle & WS_THICKFRAME)) {
         return false;
     }
 
@@ -8022,10 +8040,10 @@ DWORD WINAPI LyricsThreadProc(void*) {
             diskCapBytes = static_cast<uint64_t>(std::max(0, g_settings.lyricsCacheMaxMB)) * 1024ull * 1024ull;
         }
         LyricsCache::IterationGuard cacheGuard(diskCacheOn, diskCapBytes);
-        const bool lyricsViewVisible =
-            (NowSeconds() - g_lastLyricsViewTime.load(std::memory_order_relaxed)) < 5.0;
-        if (!lyricsEnabled || !lyricsViewVisible) {
-            WaitForSingleObject(g_stopEvent, 300);
+        // Pre-fetch lyrics in the background as soon as a song starts playing so opening the
+        // Lyrics tab displays them instantaneously instead of waiting on network round-trips!
+        if (!lyricsEnabled) {
+            WaitForSingleObject(g_stopEvent, 400);
             continue;
         }
 
@@ -12007,6 +12025,8 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             {L"glass",        L"Liquid Glass"},
             {L"intelligence", L"Apple Intelligence Glow"},
             {L"ambient",      L"Album Ambient Chroma"},
+            {L"tilt3d",       L"3D Depth Sheen"},
+            {L"aurora2d",     L"Aurora Wave 2D"},
         };
         std::wstring curSkin = NotchlyStore::GetString(L"Notchly.Skin", L"obsidian");
         HMENU skinMenu = CreatePopupMenu();
@@ -12077,6 +12097,8 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
         {L"glass",        L"Liquid Glass"},
         {L"intelligence", L"Apple Intelligence Glow"},
         {L"ambient",      L"Album Ambient Chroma"},
+        {L"tilt3d",       L"3D Depth Sheen"},
+        {L"aurora2d",     L"Aurora Wave 2D"},
     };
 
     SetForegroundWindow(hwnd);
@@ -13155,13 +13177,57 @@ class Renderer {
         lastFontFamily_ = fontFamily;
     }
 
+    // Smart Vibrant Album Accent (v3.1): preserves already-vibrant colors untouched,
+    // while uplifting muddy browns, dull olives, or lifeless greys into clean Apple-grade hues.
+    static D2D1_COLOR_F RefineVibrantAccent(D2D1_COLOR_F c) {
+        const float maxC = std::max({c.r, c.g, c.b});
+        const float minC = std::min({c.r, c.g, c.b});
+        const float d = maxC - minC;
+        float l = (maxC + minC) * 0.5f;
+        float s = (d < 0.0001f) ? 0.0f : (d / (1.0f - std::fabs(2.0f * l - 1.0f)));
+        float h = 0.0f;
+        if (d >= 0.0001f) {
+            if (maxC == c.r) h = std::fmod((c.g - c.b) / d + (c.g < c.b ? 6.0f : 0.0f), 6.0f) * 60.0f;
+            else if (maxC == c.g) h = ((c.b - c.r) / d + 2.0f) * 60.0f;
+            else h = ((c.r - c.g) / d + 4.0f) * 60.0f;
+        }
+        const bool isMuddyBrown = (h >= 16.0f && h <= 58.0f && l < 0.58f && s < 0.68f);
+        // Leave already vibrant, clean colors 100% untouched!
+        if (!isMuddyBrown && s >= 0.44f && l >= 0.42f && l <= 0.74f) {
+            return c;
+        }
+        // Nearly monochrome / lifeless grey -> crisp luminous cool ice-silver
+        if (s < 0.16f) {
+            return D2D1::ColorF(0.76f, 0.85f, 0.96f, 1.0f);
+        }
+        // Uplift dull or muddy colors to clean saturation & luminance
+        if (isMuddyBrown) {
+            s = std::max(s, 0.62f);
+            l = std::max(l, 0.60f);
+        } else {
+            s = Clamp(std::max(s, 0.56f), 0.56f, 0.88f);
+            l = Clamp(l, 0.52f, 0.70f);
+        }
+        const float ch = (1.0f - std::fabs(2.0f * l - 1.0f)) * s;
+        const float x = ch * (1.0f - std::fabs(std::fmod(h / 60.0f, 2.0f) - 1.0f));
+        const float m = l - ch * 0.5f;
+        float r1 = 0, g1 = 0, b1 = 0;
+        if (h < 60.0f)      { r1 = ch; g1 = x; }
+        else if (h < 120.0f){ r1 = x;  g1 = ch; }
+        else if (h < 180.0f){ g1 = ch; b1 = x; }
+        else if (h < 240.0f){ g1 = x;  b1 = ch; }
+        else if (h < 300.0f){ r1 = x;  b1 = ch; }
+        else                { r1 = ch; b1 = x; }
+        return D2D1::ColorF(Clamp(r1 + m, 0.0f, 1.0f), Clamp(g1 + m, 0.0f, 1.0f), Clamp(b1 + m, 0.0f, 1.0f), 1.0f);
+    }
+
     void EnsureBrushes(const Settings& settings, const SharedState& state, double now) {
         D2D1_COLOR_F targetAccent = settings.customAccent;
         if (settings.accentMode == AccentMode::System) {
             targetAccent = GetSystemAccentColor();
         } else if (settings.accentMode == AccentMode::Auto && state.media.art) {
-            // Already contrast-corrected when the art was decoded.
-            targetAccent = state.media.art->sampledAccent;
+            targetAccent = EnsureContrastAgainstBackground(
+                RefineVibrantAccent(state.media.art->sampledAccent), settings.pillBgColor);
         } else {
             // A custom or system accent was never checked against the island's
             // own background. That did not matter while every theme was dark,
@@ -13989,6 +14055,109 @@ class Renderer {
             if (ID2D1SolidColorBrush* rim = AcquireBrush(rimC)) {
                 D2D1_RECT_F borderRect = D2D1::RectF(rect.left + 0.7f, rect.top + 0.7f, rect.right - 0.7f, rect.bottom - 0.7f);
                 DrawIslandShape(borderRect, radius, settings.w11Style, settings.notchStyle, rim, 1.25f);
+            }
+        } else if (sk == L"tilt3d") {
+            // 3D Depth Sheen: cursor-reactive 3D specular highlight + crisp top-bevel catchlight
+            POINT cur{};
+            GetCursorPos(&cur);
+            float nx = 0.5f, ny = 0.25f;
+            if (g_hwnd && IsWindow(g_hwnd)) {
+                RECT wr{};
+                if (GetWindowRect(g_hwnd, &wr)) {
+                    const float pw = std::max(1.0f, rect.right - rect.left);
+                    const float ph = std::max(1.0f, rect.bottom - rect.top);
+                    nx = Clamp((static_cast<float>(cur.x - wr.left) - rect.left) / pw, 0.0f, 1.0f);
+                    ny = Clamp((static_cast<float>(cur.y - wr.top) - rect.top) / ph, 0.0f, 1.0f);
+                }
+            }
+            const float sx = rect.left + (rect.right - rect.left) * nx;
+            const float sy = rect.top + (rect.bottom - rect.top) * ny;
+            ComPtr<ID2D1Geometry> clipGeom = GetShapeGeometry(rect, radius, settings.notchStyle);
+            ID2D1Layer* d3Layer = clipGeom ? AcquireLayer() : nullptr;
+            if (clipGeom && d3Layer) {
+                target_->PushLayer(
+                    D2D1::LayerParameters(rect, clipGeom.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                          D2D1::IdentityMatrix(), settingsOpacity_, nullptr, D2D1_LAYER_OPTIONS_NONE),
+                    d3Layer);
+                D2D1_GRADIENT_STOP st[3] = {
+                    {0.00f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.22f)},
+                    {0.45f, D2D1::ColorF(0.75f, 0.88f, 1.0f, 0.07f)},
+                    {1.00f, D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f)}
+                };
+                ComPtr<ID2D1GradientStopCollection> sc;
+                ComPtr<ID2D1RadialGradientBrush> rb;
+                const float rw = (rect.right - rect.left) * 0.65f;
+                const float rh = std::max(40.0f, (rect.bottom - rect.top) * 0.95f);
+                if (SUCCEEDED(target_->CreateGradientStopCollection(st, 3, &sc)) &&
+                    SUCCEEDED(target_->CreateRadialGradientBrush(
+                        D2D1::RadialGradientBrushProperties(D2D1::Point2F(sx, sy), D2D1::Point2F(0, 0), rw, rh),
+                        sc.Get(), &rb))) {
+                    target_->FillRectangle(rect, rb.Get());
+                }
+                target_->PopLayer();
+            }
+            // Directional 3D specular rim catching the cursor light
+            D2D1_GRADIENT_STOP rst[2] = {
+                {0.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.48f * settingsOpacity_)},
+                {1.0f, D2D1::ColorF(0.42f, 0.52f, 0.72f, 0.12f * settingsOpacity_)}
+            };
+            ComPtr<ID2D1GradientStopCollection> rsc;
+            ComPtr<ID2D1LinearGradientBrush> rlb;
+            if (SUCCEEDED(target_->CreateGradientStopCollection(rst, 2, &rsc)) &&
+                SUCCEEDED(target_->CreateLinearGradientBrush(
+                    D2D1::LinearGradientBrushProperties(
+                        D2D1::Point2F(sx, rect.top),
+                        D2D1::Point2F(rect.right - (sx - rect.left), rect.bottom)),
+                    rsc.Get(), &rlb))) {
+                D2D1_RECT_F br = D2D1::RectF(rect.left + 0.75f, rect.top + 0.75f, rect.right - 0.75f, rect.bottom - 0.75f);
+                DrawIslandShape(br, radius, settings.w11Style, settings.notchStyle, rlb.Get(), 1.45f);
+            }
+        } else if (sk == L"aurora2d") {
+            // Aurora Wave 2D: flowing dual-harmonic teal-indigo-magenta light ribbon
+            const float t = static_cast<float>(NowSeconds());
+            const float waveShift = 0.5f + 0.5f * std::sin(t * 0.95f);
+            ComPtr<ID2D1Geometry> clipGeom = GetShapeGeometry(rect, radius, settings.notchStyle);
+            ID2D1Layer* auLayer = clipGeom ? AcquireLayer() : nullptr;
+            if (clipGeom && auLayer) {
+                target_->PushLayer(
+                    D2D1::LayerParameters(rect, clipGeom.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                          D2D1::IdentityMatrix(), settingsOpacity_, nullptr, D2D1_LAYER_OPTIONS_NONE),
+                    auLayer);
+                D2D1_GRADIENT_STOP st[3] = {
+                    {0.00f, D2D1::ColorF(0.18f, 0.83f, 0.75f, 0.18f)},
+                    {0.50f, D2D1::ColorF(0.45f, 0.38f, 0.96f, 0.16f)},
+                    {1.00f, D2D1::ColorF(0.92f, 0.30f, 0.62f, 0.16f)}
+                };
+                ComPtr<ID2D1GradientStopCollection> sc;
+                ComPtr<ID2D1LinearGradientBrush> lb;
+                const float x0 = rect.left + (rect.right - rect.left) * (0.2f * waveShift);
+                const float x1 = rect.right - (rect.right - rect.left) * (0.2f * (1.0f - waveShift));
+                if (SUCCEEDED(target_->CreateGradientStopCollection(st, 3, &sc)) &&
+                    SUCCEEDED(target_->CreateLinearGradientBrush(
+                        D2D1::LinearGradientBrushProperties(D2D1::Point2F(x0, rect.top), D2D1::Point2F(x1, rect.bottom)),
+                        sc.Get(), &lb))) {
+                    target_->FillRectangle(rect, lb.Get());
+                }
+                target_->PopLayer();
+            }
+            D2D1_GRADIENT_STOP rst[3] = {
+                {0.00f, D2D1::ColorF(0.20f, 0.88f, 0.78f, 0.82f * settingsOpacity_)},
+                {0.50f, D2D1::ColorF(0.50f, 0.44f, 0.98f, 0.82f * settingsOpacity_)},
+                {1.00f, D2D1::ColorF(0.95f, 0.36f, 0.68f, 0.82f * settingsOpacity_)}
+            };
+            ComPtr<ID2D1GradientStopCollection> rsc;
+            ComPtr<ID2D1LinearGradientBrush> rlb;
+            if (SUCCEEDED(target_->CreateGradientStopCollection(rst, 3, &rsc)) &&
+                SUCCEEDED(target_->CreateLinearGradientBrush(
+                    D2D1::LinearGradientBrushProperties(
+                        D2D1::Point2F(rect.left + (rect.right - rect.left) * waveShift, rect.top),
+                        D2D1::Point2F(rect.right - (rect.right - rect.left) * waveShift, rect.bottom)),
+                    rsc.Get(), &rlb))) {
+                D2D1_RECT_F br = D2D1::RectF(rect.left + 0.8f, rect.top + 0.8f, rect.right - 0.8f, rect.bottom - 0.8f);
+                DrawIslandShape(br, radius, settings.w11Style, settings.notchStyle, rlb.Get(), 1.55f);
+            }
+            if (!g_highSystemLoad.load(std::memory_order_relaxed)) {
+                g_layoutDirty = true;
             }
         } else if (settings.contourBorderMode != ContourBorderMode::Borderless && settings.contourBorderEnabled) {
             D2D1_COLOR_F borderColor = settings.contourBorderColor;
@@ -14873,27 +15042,37 @@ class Renderer {
         else wcscpy_s(wTemp, L"--\x00B0");
 
         std::wstring city = hasWeather ? state.weather.city : std::wstring(Loc(L"Locating..."));
+        // Remove redundant middle province ("Semnan, Semnan Province, Iran" -> "Semnan, Iran")
+        {
+            const size_t firstComma = city.find(L',');
+            const size_t lastComma = city.rfind(L',');
+            if (firstComma != std::wstring::npos && lastComma != std::wstring::npos && lastComma > firstComma) {
+                city = city.substr(0, firstComma) + city.substr(lastComma);
+            }
+        }
         std::wstring desc = wText;
 
-        // ── Layout ───────────────────────────────────────────────────────────
-        // Left is an editorial hero block (place / reading / condition), left
-        // aligned so the city, temperature and description share one optical
-        // margin. Right is a stack of metric cards using the same card primitive
-        // as every other dashboard. The old version centred each element in its
-        // own box, which is what left the icon and the temperature floating apart
-        // with a dead gap between them.
         const float heroLeft = rect.left + 26.0f * scale;
         const float heroRight = rect.left + 188.0f * scale;
         const float dividerX = rect.left + 200.0f * scale;
         const float metricLeft = rect.left + 214.0f * scale;
         const float metricRight = rect.right - 22.0f * scale;
 
-        // Accent-tinted icon brushes: `strong` carries the shape, `soft` the
-        // secondary detail (rain, rays, fog bands).
+        // Authentic Apple Weather palette instead of random magenta album art color
+        const WeatherVisual vis = hasWeather ? WeatherVisualFromCode(state.weather.weatherCode) : WeatherVisual::Unknown;
+        D2D1_COLOR_F wxStrongCol = D2D1::ColorF(0.92f, 0.95f, 1.00f, 0.96f * settingsOpacity_);
+        D2D1_COLOR_F wxSoftCol   = D2D1::ColorF(0.62f, 0.78f, 0.98f, 0.50f * settingsOpacity_);
+        if (vis == WeatherVisual::Clear || vis == WeatherVisual::PartlyCloudy) {
+            wxStrongCol = D2D1::ColorF(1.00f, 0.78f, 0.18f, 0.98f * settingsOpacity_);
+            wxSoftCol   = D2D1::ColorF(1.00f, 0.88f, 0.45f, 0.55f * settingsOpacity_);
+        } else if (vis == WeatherVisual::Rain || vis == WeatherVisual::Storm) {
+            wxStrongCol = D2D1::ColorF(0.36f, 0.78f, 0.98f, 0.96f * settingsOpacity_);
+            wxSoftCol   = D2D1::ColorF(0.55f, 0.85f, 1.00f, 0.48f * settingsOpacity_);
+        }
         ComPtr<ID2D1SolidColorBrush> iconStrong;
         ComPtr<ID2D1SolidColorBrush> iconSoft;
-        target_->CreateSolidColorBrush(WithAlpha(material_.accent, 0.95f * settingsOpacity_), &iconStrong);
-        target_->CreateSolidColorBrush(WithAlpha(material_.accent, 0.42f * settingsOpacity_), &iconSoft);
+        target_->CreateSolidColorBrush(wxStrongCol, &iconStrong);
+        target_->CreateSolidColorBrush(wxSoftCol, &iconSoft);
 
         // Place label.
         textBrush_->SetOpacity(0.55f);
@@ -15957,7 +16136,33 @@ class Renderer {
             constexpr int kContextLines = 2;
             const float lineHeight = 42.0f * scale;
             const float centerY = (bodyRect.top + bodyRect.bottom) * 0.5f;
-            const int baseIndex = static_cast<int>(std::floor(lyricsScrollPos_));
+            int manualOffset = 0;
+            if (now < g_lyricsManualScrollUntil.load(std::memory_order_relaxed)) {
+                manualOffset = g_lyricsManualScrollLines.load(std::memory_order_relaxed);
+            } else {
+                g_lyricsManualScrollLines.store(0, std::memory_order_relaxed);
+            }
+            const float effectiveScrollPos = Clamp(
+                lyricsScrollPos_ + static_cast<float>(manualOffset),
+                0.0f,
+                static_cast<float>(std::max<size_t>(1, state.lyrics.lines.size()) - 1));
+            const int baseIndex = static_cast<int>(std::floor(effectiveScrollPos));
+
+            // Publish clickable lyric line hit rects for click-to-seek
+            std::vector<LyricLineHit> frameHits;
+            for (int ho = -kContextLines; ho <= kContextLines; ++ho) {
+                const int hIdx = baseIndex + ho;
+                if (hIdx < 0 || hIdx >= static_cast<int>(state.lyrics.lines.size())) continue;
+                const float hDist = static_cast<float>(hIdx) - effectiveScrollPos;
+                const float hy = centerY + hDist * lineHeight;
+                frameHits.push_back(LyricLineHit{state.lyrics.lines[hIdx].timeMs,
+                                                 hy - lineHeight * 0.48f - rect.top,
+                                                 hy + lineHeight * 0.48f - rect.top});
+            }
+            {
+                std::lock_guard lock(g_stateMutex);
+                g_visibleLyricHits = std::move(frameHits);
+            }
 
             // Larger, heavier type for the focused line. Honors the Font family
             // and Text size settings.
@@ -16011,7 +16216,7 @@ class Renderer {
                 const int idx = baseIndex + offset;
                 if (idx < 0 || idx >= static_cast<int>(state.lyrics.lines.size())) continue;
 
-                const float distance = static_cast<float>(idx) - lyricsScrollPos_;
+                const float distance = static_cast<float>(idx) - effectiveScrollPos;
                 const float y = centerY + distance * lineHeight;
 
                 const float edgeFade = EdgeFade(distance);
@@ -17216,9 +17421,9 @@ class Renderer {
                                                    rect.top + 20.0f + (artSize + waveH) * 0.5f);
 
                 const float textLeft = artRect.right + 18.0f;
-                const float textRight = waveRect.left - 16.0f;
+                const float textRight = rect.right - 28.0f;
 
-                // Title — bold, prominent.
+                // Title — bold, prominent (full width without wasted static dots).
                 D2D1_RECT_F titleRect = D2D1::RectF(textLeft, rect.top + 34.0f, textRight, rect.top + 54.0f);
                 const std::wstring titleText =
                     state.media.title.empty() ? std::wstring(Loc(L"Unknown")) : state.media.title;
@@ -17240,21 +17445,6 @@ class Renderer {
                     DrawSwapMarquee(swapAlbum_, state.media.albumTitle, albumRect, smallTextFormat_.Get(),
                                     mutedBrush_.Get(), now, 28.0f, marqueeAlbumCache_, 0.12f);
                     mutedBrush_->SetOpacity(0.75f);
-                }
-
-                if (state.media.playing) {
-                    DrawSpectrum(state, waveRect, settings, now);
-                } else {
-                    const float gap = 2.5f;
-                    const float availableW = waveRect.right - waveRect.left;
-                    const int count = 7;
-                    const float barWidth = (availableW - gap * (count - 1)) / count;
-                    const float centerY = (waveRect.top + waveRect.bottom) * 0.5f;
-                    mutedBrush_->SetOpacity(0.5f);
-                    for (int i = 0; i < count; ++i) {
-                        const float dotX = waveRect.left + i * (barWidth + gap) + barWidth * 0.5f;
-                        target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(dotX, centerY), 1.2f, 1.2f), mutedBrush_.Get());
-                    }
                 }
 
                 // Source line, under the artist (or under the album when there is one).
@@ -18915,13 +19105,12 @@ class Renderer {
 
         const float r = radius * (1.0f - 0.13f * press);
 
-        const D2D1_COLOR_F restingBg = D2D1::ColorF(
-            1.0f, 1.0f, 1.0f,
-            primary ? (isHovered ? 0.16f : 0.080f) : (isHovered ? 0.09f : 0.040f)
-        );
+        const D2D1_COLOR_F restingBg = primary
+            ? D2D1::ColorF(currentAccent_.r, currentAccent_.g, currentAccent_.b, isHovered ? 0.28f : 0.16f)
+            : D2D1::ColorF(1.0f, 1.0f, 1.0f, isHovered ? 0.14f : 0.055f);
         const D2D1_COLOR_F pressedBg = D2D1::ColorF(
             currentAccent_.r, currentAccent_.g, currentAccent_.b,
-            primary ? 0.28f : 0.18f
+            primary ? 0.36f : 0.22f
         );
 
         const D2D1_COLOR_F currentBg = D2D1::ColorF(
@@ -18933,6 +19122,15 @@ class Renderer {
 
         if (ID2D1SolidColorBrush* bg = AcquireBrush(currentBg)) {
             target_->FillEllipse(D2D1::Ellipse(center, r, r), bg);
+        }
+        // Subtle crisp Apple hardware hairline ring on primary & hovered transport buttons
+        if (primary || isHovered) {
+            D2D1_COLOR_F ringCol = primary
+                ? D2D1::ColorF(currentAccent_.r, currentAccent_.g, currentAccent_.b, isHovered ? 0.55f : 0.32f)
+                : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.20f);
+            if (ID2D1SolidColorBrush* ringB = AcquireBrush(ringCol)) {
+                target_->DrawEllipse(D2D1::Ellipse(center, r - 0.5f, r - 0.5f), ringB, 1.0f);
+            }
         }
 
         const float baseOpacity = primary ? (isHovered ? 1.0f : 0.88f) : (isHovered ? 0.92f : 0.62f);
@@ -20512,12 +20710,28 @@ class Renderer {
         // Use a step size of 4 samples (approx 40ms) so bars aren't identical
         const size_t step = 4;
 
+        // Check if WASAPI loopback has real live signal; if silent while media is playing,
+        // synthesize a smooth organic Apple Music equalizer animation so collapsed pill stays alive!
+        float peakSample = 0.0f;
+        for (size_t i = 0; i < count; ++i) {
+            const size_t offset = (count - i) * step;
+            const size_t source = (state.waveformWrite + state.waveform.size() - offset) % state.waveform.size();
+            peakSample = std::max(peakSample, state.waveform[source]);
+        }
+        const bool useOrganicFallback = state.media.playing && (peakSample < 0.055f);
+        const double waveNow = NowSeconds();
+
         const float t = specT_;
         for (size_t i = 0; i < count; ++i) {
             const size_t offset = (count - i) * step;
             const size_t source = (state.waveformWrite + state.waveform.size() - offset) %
                                   state.waveform.size();
-            const float amp = Clamp(state.waveform[source], 0.03f, 1.0f);
+            float amp = Clamp(state.waveform[source], 0.03f, 1.0f);
+            if (useOrganicFallback) {
+                const float phase = static_cast<float>(waveNow * 5.2 + i * 1.15);
+                const float wave = 0.32f + 0.34f * std::sin(phase) + 0.22f * std::sin(phase * 1.73f + 0.8f);
+                amp = Clamp(wave, 0.14f, 0.92f);
+            }
             float h = std::max(3.0f, amp * maxH);
             float glow = 0.0f;
 
@@ -24164,6 +24378,51 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     kinds = ChooseActivities(g_state, g_settings, NowSeconds());
                 }
 
+                // Notchly v3.1 Clickable Vertical Pagination Dots (jump directly to any dashboard tab!)
+                {
+                    const int totalTabs = ActiveTabCount(g_settings);
+                    const MediaContentPoint dotCp = MediaContentFromClient(xPos, yPos);
+                    if (totalTabs > 1 && dotCp.valid &&
+                        dotCp.x >= MediaLayout::kExpandedWidth - 22.0f &&
+                        dotCp.x <= MediaLayout::kExpandedWidth + 4.0f) {
+                        const float spacing = 9.0f;
+                        const float startY = MediaLayout::kExpandedHeight * 0.5f - spacing * (totalTabs - 1) * 0.5f;
+                        const int clickedIdx = static_cast<int>(std::lround((dotCp.y - startY) / spacing));
+                        if (clickedIdx >= 0 && clickedIdx < totalTabs &&
+                            std::fabs(dotCp.y - (startY + clickedIdx * spacing)) <= 6.5f) {
+                            const int curIdx = NormalizedTabIndex(g_settings);
+                            if (clickedIdx != curIdx) {
+                                StepIdleTab(clickedIdx - curIdx);
+                            }
+                            return 0;
+                        }
+                    }
+                }
+
+                // Notchly v3.1 Click on any synced Lyric line -> jump song playback right to that line!
+                if ((NowSeconds() - g_lastLyricsViewTime.load(std::memory_order_relaxed)) < 0.35) {
+                    const MediaContentPoint lcp = MediaContentFromClient(xPos, yPos);
+                    if (lcp.valid && lcp.x >= 20.0f && lcp.x <= MediaLayout::kExpandedWidth - 26.0f && lcp.y >= 42.0f) {
+                        int64_t seekMs = -1;
+                        {
+                            std::lock_guard lock(g_stateMutex);
+                            for (const auto& h : g_visibleLyricHits) {
+                                if (lcp.y >= h.topY && lcp.y <= h.bottomY) {
+                                    seekMs = h.timeMs;
+                                    break;
+                                }
+                            }
+                        }
+                        if (seekMs >= 0) {
+                            g_lyricsManualScrollLines.store(0, std::memory_order_relaxed);
+                            g_lyricsManualScrollUntil.store(0.0, std::memory_order_relaxed);
+                            SeekMediaToTicks(seekMs * 10000);
+                            TriggerNudge();
+                            return 0;
+                        }
+                    }
+                }
+
                 // Notchly v2.1 Left-click on Calendar dashboard toggles Shamsi <-> Gregorian
                 if (NormalizedTabIndex(g_settings) == CalendarTabIndex(g_settings)) {
                     const MediaContentPoint calCp = MediaContentFromClient(xPos, yPos);
@@ -24433,7 +24692,34 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
             if (delta == 0) return 0;
 
-            // Note: Scroll-wheel volume control removed in v3.0 so wheel cleanly switches tabs & scrolls lists.
+            // Notchly v3.1 Alt + Scroll:
+            // - On Lyrics tab: smoothly scroll lyrics up/down
+            // - Elsewhere: adjust active media app's per-app WASAPI volume (never touches system master!)
+            if ((GetKeyState(VK_MENU) & 0x8000) != 0) {
+                const bool onLyrics = (NowSeconds() - g_lastLyricsViewTime.load(std::memory_order_relaxed)) < 0.35;
+                if (onLyrics) {
+                    const int step = (delta > 0) ? -1 : 1;
+                    g_lyricsManualScrollLines.fetch_add(step, std::memory_order_relaxed);
+                    g_lyricsManualScrollUntil.store(NowSeconds() + 4.5, std::memory_order_relaxed);
+                    g_layoutDirty = true;
+                    return 0;
+                }
+                const float volStep = (delta > 0) ? 0.05f : -0.05f;
+                std::wstring appName;
+                const int newPct = Notchly_AdjustActiveMediaAppVolume(volStep, &appName);
+                if (newPct >= 0) {
+                    {
+                        std::lock_guard lock(g_stateMutex);
+                        g_state.volume.active = true;
+                        g_state.volume.percent = newPct;
+                        g_state.volume.muted = (newPct == 0);
+                        g_state.volume.expiresAt = NowSeconds() + 1.8;
+                    }
+                    g_layoutDirty = true;
+                    TriggerNudge();
+                    return 0;
+                }
+            }
 
             // File Tray: with the cursor over the list, the wheel scrolls it row by row.
             // At the top / bottom edge the list swallows leftover inertia of the same
@@ -25651,7 +25937,9 @@ DWORD WINAPI RenderThreadProc(void*) {
             // island becomes visually see-through to match the pass-through behavior.
             Settings renderSettings = GetSettingsCopy();
             if (ctrlHoverCT) {
-                renderSettings.pillOpacity = Clamp(renderSettings.pillOpacity * 0.35f, 0.15f, 0.45f);
+                renderSettings.pillOpacity = 0.22f;
+                renderSettings.backdropMaterial = BackdropMaterial::None;
+                DwmBackdrop::HideAll();
             } else if (renderSettings.themePreset == ThemePreset::Graphite && g_pillOpacityOverride.load() < 0) {
                 const bool isExpanded = isHoverExpanded || pinned || isTransientAlert || (widthSpring.value > 260.0f);
                 renderSettings.pillOpacity = isExpanded ? 0.98f : 0.88f;

@@ -9,7 +9,7 @@
 #define WH_MOD_ID L"notchly"
 #endif
 #ifndef WH_MOD_VERSION
-#define WH_MOD_VERSION L"3.0.0"
+#define WH_MOD_VERSION L"3.1.0"
 #endif
 #include <cstdio>
 #include <cstring>
@@ -312,7 +312,8 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defStr(L"Shortcuts.SongIdKey", L"R");
 
     // === Notchly v3.0 Exclusive Settings ===
-    defStr(L"Notchly.Skin", L"obsidian");         // obsidian, glass, intelligence, ambient
+    defStr(L"Notchly.Skin", L"obsidian");         // obsidian, glass, intelligence, ambient, tilt3d, aurora2d
+    defStr(L"Notchly.TabOrder", L"media,calendar,weather,hardware,files,control,lyrics");
     defInt(L"Notchly.ControlCenterModule", 1);    // macOS Control Center dashboard tab in Island
     defInt(L"Notchly.NotesModule", 1);            // Quick Notes & Reminders
     defInt(L"Notchly.ShamsiCalendar", 0);         // Jalali/Shamsi calendar mode (left-click calendar toggles!)

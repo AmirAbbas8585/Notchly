@@ -152,7 +152,7 @@ static bool DownloadFileWinHttp(const std::wstring& url, const std::wstring& des
     uc.lpszUrlPath = path;  uc.dwUrlPathLength = ARRAYSIZE(path);
     if (!WinHttpCrackUrl(url.c_str(), (DWORD)url.size(), 0, &uc)) return false;
 
-    HINTERNET hSess = WinHttpOpen(L"Notchly/3.0.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    HINTERNET hSess = WinHttpOpen(L"Notchly/3.1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSess) return false;
     WinHttpSetTimeouts(hSess, 8000, 10000, 10000, 30000);
 
@@ -201,7 +201,7 @@ static bool DownloadFileWinHttp(const std::wstring& url, const std::wstring& des
 }
 
 void RunUpdateCheck(bool silent) {
-    HINTERNET hSess = WinHttpOpen(L"Notchly/3.0.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    HINTERNET hSess = WinHttpOpen(L"Notchly/3.1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSess) { g_updateInFlight = false; return; }
 
     std::string body;
@@ -228,7 +228,7 @@ void RunUpdateCheck(bool silent) {
     WinHttpCloseHandle(hSess);
 
     std::string tag = ExtractJsonField(body, "tag_name");
-    if (!tag.empty() && IsNewerVersion(tag, "3.0.0")) {
+    if (!tag.empty() && IsNewerVersion(tag, "3.1.0")) {
         const bool silentAutoInstall = (NotchlyStore::GetInt(L"Notchly.SilentAutoUpdate", 1) != 0);
         bool proceed = silent && silentAutoInstall;
         if (!proceed) {
@@ -348,6 +348,16 @@ bool NotchlyApp_GetLaunchAtStartup() {
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR cmdLine, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    // Enable native Windows 11 Immersive Dark Mode for all popup menus (Island right-click & Tray)
+    if (HMODULE hUx = LoadLibraryW(L"uxtheme.dll")) {
+        using SetPreferredAppMode_t = int(WINAPI*)(int);
+        using FlushMenuThemes_t = void(WINAPI*)();
+        auto pSetMode = reinterpret_cast<SetPreferredAppMode_t>(GetProcAddress(hUx, MAKEINTRESOURCEA(135)));
+        auto pFlush = reinterpret_cast<FlushMenuThemes_t>(GetProcAddress(hUx, MAKEINTRESOURCEA(136)));
+        if (pSetMode) pSetMode(2 /*ForceDark*/);
+        if (pFlush) pFlush();
+    }
 
     g_wmShowSettings = RegisterWindowMessageW(L"Notchly_v2_ShowSettings");
     g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
