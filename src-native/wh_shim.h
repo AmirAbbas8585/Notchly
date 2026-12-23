@@ -9,7 +9,7 @@
 #define WH_MOD_ID L"notchly"
 #endif
 #ifndef WH_MOD_VERSION
-#define WH_MOD_VERSION L"2.3.0"
+#define WH_MOD_VERSION L"3.0.0"
 #endif
 #include <cstdio>
 #include <cstring>
@@ -146,6 +146,10 @@ inline void LoadFlatJsonObject(
     oss << ifs.rdbuf();
     std::string src = oss.str();
     size_t pos = 0;
+    // Strip UTF-8 BOM if present
+    if (src.size() >= 3 && (unsigned char)src[0] == 0xEF && (unsigned char)src[1] == 0xBB && (unsigned char)src[2] == 0xBF) {
+        pos = 3;
+    }
     SkipWs(src, pos);
     if (pos >= src.size() || src[pos] != '{') return;
     ++pos;
@@ -221,7 +225,7 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defInt(L"Themes.PillOpacity", 96);
     defInt(L"Themes.TintIntensity", 72);
     defStr(L"Themes.BackdropMaterial", L"acrylic");
-    defInt(L"Themes.BackdropFillOpacity", 52);
+    defInt(L"Themes.BackdropFillOpacity", 82);
     defInt(L"Themes.BackdropTint", 58);
     defInt(L"Themes.MaterialDepth", 1);
     defInt(L"Themes.DropShadow", 1);
@@ -270,7 +274,7 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defInt(L"Modules.MediaTabLyrics", 0);
     defInt(L"Modules.Lyrics", 1);
     defInt(L"Modules.LyricsVisualizer", 1);
-    defInt(L"Modules.KaraokeLyrics", 1);
+    defInt(L"Modules.KaraokeLyrics", 0);
     defInt(L"Modules.KaraokeLetterGlow", 1);
     defInt(L"Modules.LyricsOffsetMs", 0);
     defInt(L"Modules.LyricsOffsetBluetoothMs", 0);
@@ -307,13 +311,13 @@ inline void SeedDefaultsUnlocked(StoreData& s) {
     defStr(L"Shortcuts.SongIdModifiers", L"ctrl_alt");
     defStr(L"Shortcuts.SongIdKey", L"R");
 
-    // === Notchly v2.2 Exclusive Settings ===
+    // === Notchly v3.0 Exclusive Settings ===
     defStr(L"Notchly.Skin", L"obsidian");         // obsidian, glass, intelligence, ambient
     defInt(L"Notchly.ControlCenterModule", 1);    // macOS Control Center dashboard tab in Island
     defInt(L"Notchly.NotesModule", 1);            // Quick Notes & Reminders
     defInt(L"Notchly.ShamsiCalendar", 0);         // Jalali/Shamsi calendar mode (left-click calendar toggles!)
     defInt(L"Notchly.SmartCopy", 1);              // Smart Copy (Gregorian<->Shamsi, Math, Hex Color, URL)
-    defInt(L"Notchly.PerAppMediaScroll", 1);      // Scroll on media pill adjusts only active media app volume (WASAPI)
+    defInt(L"Notchly.AdaptivePerfMode", 1);       // Auto-throttle FPS & glow effects under heavy CPU/GPU load
     defInt(L"Notchly.SuppressYouTubeShorts", 1);  // Suppress YouTube / Shorts / TikTok transient video popups
     defInt(L"Notchly.AutoHideOnVideo", 1);        // Auto-hide island while watching YouTube / Anime / Video players
     defInt(L"Notchly.LaunchAtStartup", 0);        // HKCU Run entry

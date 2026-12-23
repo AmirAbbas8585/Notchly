@@ -2,18 +2,18 @@
 
 <img src="src-tauri/icons/icon.ico" width="84" alt="Notchly Logo" />
 
-# Notchly v2.2
+# Notchly v3.0
 
 **A living, hardware-accelerated Dynamic Island & MacBook Notch for Windows 10 & 11.**
 
-Pure native **C++20 + Direct2D / DirectWrite + real Windows DWM Acrylic** — zero Windhawk required, zero WebView2 bloat, **622 KB** one-click installer, silky 60–360Hz spring physics.
+Pure native **C++20 + Direct2D / DirectWrite + real Windows DWM Acrylic** for the Island + an **on-demand macOS Sequoia Settings Studio** (0 MB WebView2 RAM when closed) — zero Windhawk required, single standalone `.exe`, silky 60–360Hz spring physics with **Adaptive System Load Protection**.
 
 [![Release](https://img.shields.io/github/v/release/AmirAbbas8585/Notchly?style=for-the-badge&color=4cc9f0)](https://github.com/AmirAbbas8585/Notchly/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/AmirAbbas8585/Notchly/total?style=for-the-badge&color=a855f7)](https://github.com/AmirAbbas8585/Notchly/releases)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/AmirAbbas8585/Notchly/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-30d158?style=for-the-badge)](LICENSE)
 
-[**Download Installer (622 KB)**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Setup.exe) · [**Portable EXE**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Portable.exe) · [**All Releases**](https://github.com/AmirAbbas8585/Notchly/releases)
+[**Download Installer**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Setup.exe) · [**Portable EXE**](https://github.com/AmirAbbas8585/Notchly/releases/latest/download/Notchly-Portable.exe) · [**All Releases**](https://github.com/AmirAbbas8585/Notchly/releases)
 
 <br />
 
@@ -23,19 +23,26 @@ Pure native **C++20 + Direct2D / DirectWrite + real Windows DWM Acrylic** — ze
 
 ---
 
-## Why Notchly v2.1?
+## What's New in Notchly v3.0
 
-Notchly is built on a pure native **C++ / Direct2D** engine (based on the MIT-licensed [Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows) core) and enhanced with clean-room Apple macOS Control Center UX, bespoke procedural animated skins, smart video/anime auto-hide, Persian & Shamsi calendar support, and an Apple-grade native Settings Studio.
+Notchly v3.0 combines the **pure native C++ / Direct2D Island engine** (based on the MIT-licensed [Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows) core) with a brand-new **macOS Sequoia Settings Studio** (spawned on-demand and fully destroyed on close so background RAM stays minimal), deep Persian RTL support, persistent Clipboard History, zero-lag Auto-Hide, and Adaptive System Load throttling.
 
-| Feature | Notchly v1 (WebView2) | **Notchly v2.1 (Native Direct2D)** |
+<div align="center">
+  <img src="docs/studio.png" alt="Notchly v3.0 — macOS Sequoia Settings Studio" width="90%" />
+</div>
+
+<br />
+
+| Feature | Notchly v1 (Tauri) | **Notchly v3.0 (Native Hybrid)** |
 | :--- | :---: | :---: |
-| **Rendering Engine** | Chromium / WebView2 | **Hardware-accelerated Direct2D / DirectWrite** |
-| **Backdrop Blur** | CSS approximation | **Real Windows DWM Blur & Acrylic** |
-| **Refresh Rate** | 60 Hz | **Up to 360Hz+ dynamic spring physics (~0% idle CPU)** |
-| **Windhawk Required?** | No | **No — 100% standalone `.exe`** |
-| **Installer Size** | ~4+ MB | **622 KB (`Notchly-Setup.exe`)** |
-| **Shapes** | Pill only | **iPhone Pill · MacBook Notch · Windows 11 Flyout · Strip Mode** |
-| **Auto-Hide & Video Mode** | Basic hover | **Top-edge Peek Hover + Smart YouTube / Anime / Video Player Auto-Hide** |
+| **Island Engine** | Chromium / WebView2 | **Pure Native C++20 Direct2D / DirectWrite (~0% idle CPU)** |
+| **Settings Studio** | Always-resident WebView2 | **On-Demand macOS Sequoia UI (0 MB WebView2 RAM when closed)** |
+| **Backdrop Blur** | CSS approximation | **Real Windows DWM Blur & Acrylic + 8 Live Color Palettes** |
+| **Refresh Rate** | 60 Hz | **Up to 360Hz+ DWM VSync + Adaptive High-Load Throttling** |
+| **Lyrics Engine** | Basic LTR | **Full Persian RTL, Real Loading State & Backing Vocal `(…)` Styling** |
+| **Clipboard** | 2.5s toast only | **Persistent 12-Item Clipboard History + 1-Click Smart Copy** |
+| **Auto-Hide** | Hook-based | **Zero-Hook Deterministic Stationary-Cursor Dwell (`500ms`)** |
+| **Updates** | Manual link | **Automatic Silent Self-Updater (`Notchly-Setup.exe /S`)** |
 
 ---
 
@@ -80,7 +87,7 @@ Notchly is built on a pure native **C++ / Direct2D** engine (based on the MIT-li
 | `Ctrl + Alt + D` | Hide / Show Island (~0% CPU while hidden) |
 | `Ctrl + Alt + Space` | Quick Lookup (Dictionary / Wikipedia) |
 | `Ctrl + Alt + R` | Identify Playing Song (Shazam) |
-| `Scroll on Media Pill` | Adjust Active Media App Volume (WASAPI) |
+| `Scroll on Expanded Island` | Glide Smoothly Between Dashboards |
 
 ---
 

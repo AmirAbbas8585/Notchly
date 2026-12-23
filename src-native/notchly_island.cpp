@@ -60,6 +60,7 @@
 #include <thread>
 #include <unordered_map>
 #include <utility>
+#include <deque>
 #include <vector>
 #include <set>
 #include <winrt/base.h>
@@ -223,6 +224,7 @@ namespace ImmersiveLayout {
 std::atomic<bool> g_immersiveLyrics{false};   // lyrics view requested
 std::atomic<bool> g_hoveredLyricsBtn{false};
 std::atomic<float> g_immersiveMixPub{0.0f};   // eased 0..1 mix, published by DrawMedia for hit tests
+std::atomic<bool>  g_highSystemLoad{false};   // Adaptive load throttling when CPU >= 78% or frame spikes > 28ms
 
 // Layout for the File Tray card (#33). Shared by DrawFileTrayDashboard and the
 // row hit test in OverlayWndProc for the same reason MediaLayout is shared.
@@ -283,24 +285,19 @@ namespace FileTrayLayout {
 // GameOverlayLayout, the sizer (the render loop) and the painter
 // (DrawIdleDashboard) both read these constants so they cannot drift apart.
 namespace IdleStripLayout {
-    constexpr float kPadX = 14.0f;         // inner padding at each end
-    constexpr float kSlotGap = 9.0f;       // clock <-> divider <-> weather
+    constexpr float kPadX = 16.0f;         // balanced iPhone Dynamic Island inner padding
+    constexpr float kSlotGap = 8.0f;       // clock <-> divider <-> weather
     constexpr float kDividerWidth = 1.0f;
-    constexpr float kDividerInsetY = 9.0f;
+    constexpr float kDividerInsetY = 8.0f;
 
-    // Room reserved on the right for the mic/camera dot. DrawPrivacyDots anchors
-    // it at rect.right - 20 with a 4px radius, so 18px clears it without letting
-    // the text slide under it. Previously this was stolen from the text box while
-    // the pill stayed 96px, so the clock just re-centred into a narrower slot.
+    // Room reserved on the right for the mic/camera dot.
     constexpr float kPrivacyReserve = 18.0f;
 
-    constexpr float kHeight = 36.0f;
+    constexpr float kHeight = 32.0f;
 
-    // The stadium cap is kHeight/2 at each end, so anything below ~2x the height
-    // stops reading as a pill. The ceiling keeps a long localized string from
-    // turning the island into a bar.
-    constexpr float kMinWidth = 72.0f;
-    constexpr float kMaxWidth = 280.0f;
+    // Sleek compact Dynamic Island proportions (never shrinks into a stub).
+    constexpr float kMinWidth = 104.0f;
+    constexpr float kMaxWidth = 264.0f;
 
     // Measured widths are rounded up to this so sub-pixel text metrics can't
     // resize the layered window every frame.
@@ -539,13 +536,13 @@ struct ThemePalette {
 
 static constexpr ThemePalette kThemePalettes[] = {
     {L"obsidian",  L"Obsidian (Default)", L"#08080A", L"#FFFFFF", L"#9B9BA5", L"#1E1E22"},
-    {L"graphite",  L"Graphite",           L"#1C1C1E", L"#FFFFFF", L"#A8A8AE", L"#323236"},
-    {L"slate",     L"Slate",              L"#111721", L"#E9EEF6", L"#92A2B8", L"#232C3A"},
-    {L"nord",      L"Nord",               L"#2E3440", L"#ECEFF4", L"#A7B0C0", L"#3B4252"},
-    {L"evergreen", L"Evergreen",          L"#0C1512", L"#E4F1EA", L"#8CAE9D", L"#1A2A23"},
-    {L"espresso",  L"Espresso",           L"#1A1512", L"#F6EEE7", L"#B7A395", L"#2E2420"},
-    {L"plum",      L"Plum",               L"#16111C", L"#F1EAF6", L"#AC9BB9", L"#281F33"},
-    {L"porcelain", L"Porcelain (Light)",  L"#F5F6F8", L"#14161A", L"#5B6270", L"#D8DBE1"},
+    {L"graphite",  L"Graphite",           L"#232328", L"#FFFFFF", L"#AEAEB6", L"#3A3A42"},
+    {L"slate",     L"Slate",              L"#101C30", L"#EDF3FC", L"#94A8C4", L"#263854"},
+    {L"nord",      L"Nord",               L"#2B3445", L"#ECEFF4", L"#AEB9CC", L"#434E64"},
+    {L"evergreen", L"Evergreen",          L"#0D221A", L"#E8F6EE", L"#8BB8A3", L"#1E3E31"},
+    {L"espresso",  L"Espresso",           L"#241813", L"#F8EFE8", L"#BCA698", L"#3F2C24"},
+    {L"plum",      L"Plum",               L"#1F132E", L"#F3EBF9", L"#B59EC6", L"#392452"},
+    {L"porcelain", L"Porcelain (Light)",  L"#F5F6F8", L"#14161A", L"#5B6270", L"#D4D8E0"},
 };
 
 // Custom sits one past the last real palette. Derived, so adding a palette
@@ -755,7 +752,7 @@ struct Settings {
     bool controlCenterModule = true;
     bool shamsiCalendar = false;
     bool smartCopy = true;
-    bool perAppMediaScroll = true;
+    bool adaptivePerfMode = true;
     bool suppressYouTubeShorts = true;
     bool autoHideOnVideo = true;
 };
@@ -1184,6 +1181,7 @@ Settings GetSettingsCopy() {
 
 std::mutex g_stateMutex;
 SharedState g_state;
+std::deque<NotificationSnapshot> g_notificationQueue;
 std::atomic<uint64_t> g_artGenerationCounter = 0;
 
 HWND g_hwnd = nullptr;
@@ -2795,7 +2793,7 @@ void LoadSettings() {
     next.controlCenterModule = Wh_GetIntSetting(L"Notchly.ControlCenterModule") != 0;
     next.shamsiCalendar = Wh_GetIntSetting(L"Notchly.ShamsiCalendar") != 0;
     next.smartCopy = Wh_GetIntSetting(L"Notchly.SmartCopy") != 0;
-    next.perAppMediaScroll = Wh_GetIntSetting(L"Notchly.PerAppMediaScroll") != 0;
+    next.adaptivePerfMode = Wh_GetIntSetting(L"Notchly.AdaptivePerfMode") != 0;
     next.suppressYouTubeShorts = Wh_GetIntSetting(L"Notchly.SuppressYouTubeShorts") != 0;
     next.autoHideOnVideo = Wh_GetIntSetting(L"Notchly.AutoHideOnVideo") != 0;
     next.tintOpacity = Clamp(Wh_GetIntSetting(L"Themes.TintIntensity") / 100.0f, 0.0f, 1.0f);
@@ -2974,40 +2972,24 @@ void LoadSettings() {
     };
 
     std::wstring themePresetStr = GetStringSettingCopy(L"Themes.ThemePreset");
-    // The active palette is persisted as an integer so the right-click menu can
-    // change it without rewriting the settings file. Migrate the old key across
-    // once, since the integers were renumbered when the palettes changed.
-    if (Wh_GetIntValue(kThemeValueName, -1) < 0) {
-        const int legacy = Wh_GetIntValue(kLegacyThemeValueName, -1);
-        if (legacy >= 0) {
-            int migrated;
-            switch (legacy) {
-                case 0:  migrated = 0; break;                  // OLED Black    -> Obsidian
-                case 1:  migrated = 1; break;                  // Fluent        -> Graphite
-                case 2:  migrated = 2; break;                  // Midnight Blue -> Slate
-                case 3:  migrated = 6; break;                  // Deep Purple   -> Plum
-                case 4:  migrated = 1; break;                  // Fluent Design -> Graphite
-                default: migrated = kCustomThemeIndex; break;   // out of range meant Custom
-            }
-            Wh_SetIntValue(kThemeValueName, migrated);
+    const int fromSettings = ThemeIndexFromId(themePresetStr);
+    if (fromSettings >= 0 && fromSettings < kCustomThemeIndex) {
+        // Themes.ThemePreset is always authoritative so Settings Studio & right-click menu stay 100% in sync.
+        Wh_SetIntValue(kThemeValueName, fromSettings);
+        next.themePreset = static_cast<ThemePreset>(fromSettings);
+        const ThemePalette& p = kThemePalettes[fromSettings];
+        next.pillBgColor = ColorFromHex(p.bg, D2D1::ColorF(0.031f, 0.031f, 0.039f, 1.0f));
+        next.textPrimaryColor = ColorFromHex(p.fg, D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f));
+        next.textSecondaryColor = ColorFromHex(p.sec, D2D1::ColorF(0.608f, 0.608f, 0.647f, 1.0f));
+        next.contourBorderColor = ColorFromHex(p.border, D2D1::ColorF(0.118f, 0.118f, 0.133f, 1.0f));
+        // Ensure tinted / light palettes show clearly over acrylic backdrop
+        if (fromSettings == 7 /* Porcelain */) {
+            next.backdropFillAlpha = std::max(next.backdropFillAlpha, 0.94f);
+        } else if (fromSettings > 0) {
+            next.backdropFillAlpha = std::max(next.backdropFillAlpha, 0.84f);
         }
-    }
-
-    static std::wstring s_lastConfiguredPreset = L"";
-    if (!themePresetStr.empty() && themePresetStr != s_lastConfiguredPreset) {
-        s_lastConfiguredPreset = themePresetStr;
-        const int fromSettings = ThemeIndexFromId(themePresetStr);
-        if (fromSettings >= 0) {
-            Wh_SetIntValue(kThemeValueName, fromSettings);
-        }
-    }
-
-    const int theme = Wh_GetIntValue(kThemeValueName, -1);
-    if (theme >= 0 && theme < kCustomThemeIndex) {
-        next.themePreset = static_cast<ThemePreset>(theme);
-        applyPreset(next, theme);
-    } else if (theme >= kCustomThemeIndex || EqualsNoCase(themePresetStr, L"custom")) {
-        // Explicit Custom: the hex fields are authoritative, defaults included.
+    } else if (EqualsNoCase(themePresetStr, L"custom")) {
+        Wh_SetIntValue(kThemeValueName, kCustomThemeIndex);
         next.themePreset = ThemePreset::Custom;
         next.pillBgColor = ColorFromHex(GetStringSettingCopy(L"Themes.PillBgColor"),
                                         D2D1::ColorF(0.031f, 0.031f, 0.039f, 1.0f));
@@ -3018,8 +3000,8 @@ void LoadSettings() {
         next.contourBorderColor = ColorFromHex(GetStringSettingCopy(L"Themes.ContourBorderHex"),
                                                D2D1::ColorF(0.118f, 0.118f, 0.133f, 1.0f));
     } else {
-        const int fromSettings = ThemeIndexFromId(themePresetStr);
-        const int presetIdx = (fromSettings >= 0 && fromSettings < kCustomThemeIndex) ? fromSettings : 0;
+        const int savedIdx = Wh_GetIntValue(kThemeValueName, 0);
+        const int presetIdx = (savedIdx >= 0 && savedIdx < kCustomThemeIndex) ? savedIdx : 0;
         next.themePreset = static_cast<ThemePreset>(presetIdx);
         applyPreset(next, presetIdx);
     }
@@ -5588,20 +5570,31 @@ DWORD WINAPI NotificationThreadProc(void*) {
                             if (snapshot.title.empty()) {
                                 snapshot.title = snapshot.app.empty() ? L"New notification" : snapshot.app;
                             }
-                            if (!snapshot.body.empty()) {
-                                snapshot.title += L" - " + snapshot.body;
-                            }
-                            if (snapshot.title.size() > 120) {
-                                snapshot.title.resize(120);
+                            if (snapshot.title.size() > 96) {
+                                snapshot.title.resize(96);
                                 snapshot.title += L"...";
                             }
+                            if (snapshot.body.size() > 110) {
+                                snapshot.body.resize(110);
+                                snapshot.body += L"...";
+                            }
+                            snapshot.expiresAt = NowSeconds() + 4.5;
 
                             {
                                 std::lock_guard lock(g_stateMutex);
-                                g_state.notification = std::move(snapshot);
+                                const double curNow = NowSeconds();
+                                if (g_state.notification.active && g_state.notification.expiresAt - curNow > 0.6) {
+                                    // Queue consecutive notifications instead of dropping/overwriting them!
+                                    if (g_notificationQueue.size() < 6) {
+                                        g_notificationQueue.push_back(std::move(snapshot));
+                                    }
+                                } else {
+                                    g_state.notification = std::move(snapshot);
+                                }
                             }
                             // Wake island immediately even if parked in Auto-Hide!
                             g_autoHiddenParked = false;
+                            g_hotkeyUnhideUntil.store(NowSeconds() + 5.2, std::memory_order_relaxed);
                             g_layoutDirty = true;
                             if (HWND hwnd = g_hwnd; hwnd && IsWindow(hwnd)) {
                                 PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
@@ -7950,8 +7943,67 @@ bool FetchLyricsFromLrclib(const std::wstring& title, const std::wstring& artist
     return pick->found;
 }
 
+inline bool HasRtlChars(const std::wstring& s) {
+    for (wchar_t c : s) {
+        if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+inline void SplitBackingVocalLine(const std::wstring& raw, std::wstring& mainOut, std::wstring& backingOut, bool& isPureBacking) {
+    mainOut = raw;
+    backingOut.clear();
+    isPureBacking = false;
+    // Trim whitespace
+    size_t b = 0;
+    while (b < raw.size() && (raw[b] == L' ' || raw[b] == L'\t')) ++b;
+    size_t e = raw.size();
+    while (e > b && (raw[e - 1] == L' ' || raw[e - 1] == L'\t')) --e;
+    if (e <= b) return;
+    std::wstring trimmed = raw.substr(b, e - b);
+    // Pure backing vocal line: "(ooh, yeah)"
+    if (trimmed.size() >= 3 && trimmed.front() == L'(' && trimmed.back() == L')') {
+        // Make sure closing paren matches the opening one (not "(a) ... (b)")
+        int depth = 0;
+        bool singleGroup = true;
+        for (size_t i = 0; i < trimmed.size(); ++i) {
+            if (trimmed[i] == L'(') ++depth;
+            else if (trimmed[i] == L')') {
+                --depth;
+                if (depth == 0 && i + 1 < trimmed.size()) {
+                    singleGroup = false;
+                    break;
+                }
+            }
+        }
+        if (singleGroup) {
+            isPureBacking = true;
+            mainOut = trimmed;
+            return;
+        }
+    }
+    // Trailing parenthetical backing vocal: "Main vocal (backing vocal)"
+    if (trimmed.back() == L')') {
+        size_t openPos = trimmed.rfind(L'(');
+        if (openPos != std::wstring::npos && openPos > 2 && openPos + 2 < trimmed.size()) {
+            std::wstring mainPart = trimmed.substr(0, openPos);
+            while (!mainPart.empty() && (mainPart.back() == L' ' || mainPart.back() == L'\t')) {
+                mainPart.pop_back();
+            }
+            if (!mainPart.empty()) {
+                mainOut = mainPart;
+                backingOut = trimmed.substr(openPos);
+                return;
+            }
+        }
+    }
+    mainOut = trimmed;
+}
+
 DWORD WINAPI LyricsThreadProc(void*) {
-    WaitForSingleObject(g_stopEvent, 4000);
+    WaitForSingleObject(g_stopEvent, 500);
 
     std::wstring lastTitle;
     std::wstring lastArtist;
@@ -7971,9 +8023,9 @@ DWORD WINAPI LyricsThreadProc(void*) {
         }
         LyricsCache::IterationGuard cacheGuard(diskCacheOn, diskCapBytes);
         const bool lyricsViewVisible =
-            (NowSeconds() - g_lastLyricsViewTime.load(std::memory_order_relaxed)) < 3.0;
+            (NowSeconds() - g_lastLyricsViewTime.load(std::memory_order_relaxed)) < 5.0;
         if (!lyricsEnabled || !lyricsViewVisible) {
-            WaitForSingleObject(g_stopEvent, 1000);
+            WaitForSingleObject(g_stopEvent, 300);
             continue;
         }
 
@@ -7999,7 +8051,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
                 std::lock_guard lock(g_stateMutex);
                 g_state.lyrics = LyricsSnapshot{};
             }
-            WaitForSingleObject(g_stopEvent, 1000);
+            WaitForSingleObject(g_stopEvent, 350);
             continue;
         }
 
@@ -8007,13 +8059,21 @@ DWORD WINAPI LyricsThreadProc(void*) {
         if (sameTrack) {
             // Already handled. Only continue if a failed fetch is due for a retry.
             if (retryAtSec <= 0.0 || NowSeconds() < retryAtSec) {
-                WaitForSingleObject(g_stopEvent, 1000);
+                WaitForSingleObject(g_stopEvent, 350);
                 continue;
             }
         } else {
             failCount = 0;
-            // Title / artist / duration don't always update together. Let them settle.
-            if (WaitForSingleObject(g_stopEvent, 1500) != WAIT_TIMEOUT) break;
+            // Immediately signal "fetching" so UI NEVER flashes premature "No lyrics found"!
+            {
+                std::lock_guard lock(g_stateMutex);
+                g_state.lyrics = LyricsSnapshot{};
+                g_state.lyrics.fetching = true;
+                g_state.lyrics.matchedTitle = title;
+                g_state.lyrics.matchedArtist = artist;
+            }
+            // Brief settle delay in case title / artist / duration arrive slightly apart.
+            if (WaitForSingleObject(g_stopEvent, 350) != WAIT_TIMEOUT) break;
             readMedia();
             if (!available || title.empty()) continue;
         }
@@ -9215,17 +9275,19 @@ void CaptureClipboard(HWND hwnd) {
 
     std::wstring text = ReadClipboardText(hwnd);
     if (!text.empty()) {
-        // Notchly v2.0 Smart Copy: Shamsi<->Gregorian date, Math, HEX Color, URL
+        // Notchly v3.0 Smart Copy + Persistent Clipboard History
+        SmartCopyResult sc;
         bool smartMatched = false;
         if (g_settings.smartCopy) {
             const bool isFa = (g_uiLanguage.load(std::memory_order_relaxed) == static_cast<int>(UiLanguage::Persian));
-            const SmartCopyResult sc = Notchly_AnalyzeSmartCopy(text, isFa);
+            sc = Notchly_AnalyzeSmartCopy(text, isFa);
             if (sc.matched) {
                 clip.text = L"[" + sc.badge + L"] " + sc.summary;
                 clip.expiresAt = NowSeconds() + 4.2;
                 smartMatched = true;
             }
         }
+        NotchlyClip_Push(text, clip.appName, sc);
         if (!smartMatched) {
             constexpr size_t maxChars = 96;
             std::replace(text.begin(), text.end(), L'\r', L' ');
@@ -11901,173 +11963,121 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     }
 
     HMENU menu = CreatePopupMenu();
+    // ── Section 1: Studio ────────────────────────────────────────────────────
+    AppendMenuW(menu, MF_STRING, 9, L"Notchly Settings Studio...");
+    SetMenuDefaultItem(menu, 9, FALSE);
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+
+    // ── Section 2: Visibility & Pin ──────────────────────────────────────────
     AppendMenuW(menu, MF_STRING, 40, g_manuallyHidden.load() ? L"Show Island" : L"Hide Island");
-    AppendMenuW(menu, MF_STRING, 1, L"Dismiss");
-    AppendMenuW(menu, MF_STRING | (g_settings.songRecognition ? 0 : (MF_GRAYED | MF_DISABLED)), 44,
-                L"Identify song");
+    const bool peekHideOn = (NotchlyStore::GetString(L"Behavior.AutoHideIdleSeconds", L"0") == L"-1");
+    AppendMenuW(menu, MF_STRING | (peekHideOn ? MF_CHECKED : 0), 749, L"Auto-Hide (Hover Top Edge)");
+    AppendMenuW(menu, MF_STRING | (g_pinnedExpanded.load() ? MF_CHECKED : 0), 2, L"Pin Expanded");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 
-    HMENU timerMenu = CreatePopupMenu();
-    AppendMenuW(timerMenu, MF_STRING, 30, L"Start 25 min Focus");
-    AppendMenuW(timerMenu, MF_STRING, 31, L"Start 50 min Focus");
-    AppendMenuW(timerMenu, MF_STRING, 32, L"Start 5 min Break");
-    if (timerActive) {
-        AppendMenuW(timerMenu, MF_STRING, 33, timerRunning ? L"Pause Timer" : L"Resume Timer");
-        AppendMenuW(timerMenu, MF_STRING, 34, L"Stop Timer");
-    }
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(timerMenu), L"Focus Timer");
+    // ── Section 3: Appearance & Tools Submenus ───────────────────────────────
+    {
+        HMENU appearMenu = CreatePopupMenu();
 
-    std::vector<MediaSourceMenuItem> mediaSourceItems;
-    {
-        HMENU sourceMenu = CreatePopupMenu();
-        mediaSourceItems = AppendMediaSourceItems(sourceMenu);
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sourceMenu), Loc(L"Media source"));
-    }
-    if (g_settings.fileTrayModule) {
-        size_t trayCount = 0;
-        {
-            std::lock_guard lock(g_stateMutex);
-            trayCount = g_state.fileTrayItems.size();
-        }
-        HMENU trayMenu = CreatePopupMenu();
-        AppendMenuW(trayMenu, MF_STRING, 42, L"Paste from clipboard");
-        const std::wstring clearLabel = trayCount == 0
-            ? std::wstring(L"Clear tray")
-            : L"Clear tray (" + std::to_wstring(trayCount) + L")";
-        AppendMenuW(trayMenu, MF_STRING | (trayCount == 0 ? (MF_GRAYED | MF_DISABLED) : 0), 41,
-                    clearLabel.c_str());
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(trayMenu), Loc(L"File Tray"));
-    }
-    AppendMenuW(menu, MF_STRING, 2, L"Pin expanded");
-    AppendMenuW(menu, MF_STRING, 3, g_gameOverlayPinned.load() ? L"Hide game overlay" : L"Show game overlay");
-    {
-        // g_settings already reflects any right-click override, so it is the
-        // source of truth for which style is active.
+        // Shape
         const int currentShape = g_settings.notchStyle ? 2 : (g_settings.w11Style ? 1 : 0);
         HMENU shapeMenu = CreatePopupMenu();
         AppendMenuW(shapeMenu, MF_STRING, kShapeMenuIdBase, L"iPhone Pill");
         AppendMenuW(shapeMenu, MF_STRING, kShapeMenuIdBase + 1, L"Windows 11 Flyout");
-        if (IsBottomPosition(g_settings.position)) {
-            AppendMenuW(shapeMenu, MF_STRING | MF_GRAYED | MF_DISABLED, kShapeMenuIdBase + 2,
-                        L"macOS Notch (unavailable at bottom)");
-        } else {
-            AppendMenuW(shapeMenu, MF_STRING, kShapeMenuIdBase + 2, L"macOS Notch");
-        }
+        AppendMenuW(shapeMenu, MF_STRING | (IsBottomPosition(g_settings.position) ? (MF_GRAYED | MF_DISABLED) : 0),
+                    kShapeMenuIdBase + 2, L"MacBook Notch");
         CheckMenuRadioItem(shapeMenu, kShapeMenuIdBase, kShapeMenuIdBase + 2,
                            kShapeMenuIdBase + static_cast<UINT>(currentShape), MF_BYCOMMAND);
-        // Strip mode is a plain on/off toggle, not one of the three shapes.
-        AppendMenuW(shapeMenu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(shapeMenu, MF_STRING | (g_settings.stripMode ? MF_CHECKED : 0),
-                    kShapeMenuIdBase + 3, L"Strip mode");
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(shapeMenu), L"Shape style");
-    }
-    const int activeExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
-                          ? Wh_GetIntValue(L"ExpandOnHoverOverride", 0)
-                          : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
-    AppendMenuW(menu, MF_STRING, 11, activeExpandOnHover ? L"Expand on Click" : L"Expand on Hover");
-    AppendMenuW(menu, MF_STRING | (Wh_GetIntValue(L"CollapsedLyrics", 0) ? MF_CHECKED : 0), 13,
-                L"Show lyrics on collapsed island");
-    AppendMenuW(menu,
-                MF_STRING | (Wh_GetIntValue(L"LyricsPinnedFirst", 0) ? MF_CHECKED : 0) |
-                    (g_settings.lyrics ? 0 : (MF_GRAYED | MF_DISABLED)),
-                14, L"Pin lyrics as first tab");
-    AppendMenuW(menu,
-                MF_STRING | (g_settings.mediaTabLyrics ? MF_CHECKED : 0),
-                15, L"Show lyrics in media tab");
-    {
-        bool cacheOn = false;
-        {
-            std::lock_guard lock(g_settingsMutex);
-            cacheOn = g_settings.lyricsCache && g_settings.lyricsCacheMaxMB > 0;
-        }
-        // Counters are maintained by the lyrics thread; nothing is scanned here.
-        std::wstring cacheLabel = L"Clear lyrics cache";
-        if (g_lyricsCacheCountsValid.load(std::memory_order_relaxed)) {
-            const int songs = g_lyricsCacheFileCount.load(std::memory_order_relaxed);
-            const uint64_t bytes = g_lyricsCacheBytes.load(std::memory_order_relaxed);
-            wchar_t detail[64] = {};
-            if (bytes >= 1048576ull) {
-                swprintf_s(detail, L" (%d songs, %.1f MB)", songs, static_cast<double>(bytes) / 1048576.0);
-            } else {
-                swprintf_s(detail, L" (%d songs, %llu KB)", songs,
-                           static_cast<unsigned long long>((bytes + 1023ull) / 1024ull));
-            }
-            cacheLabel += detail;
-        }
-        AppendMenuW(menu, MF_STRING | (cacheOn ? 0 : (MF_GRAYED | MF_DISABLED)), 43, cacheLabel.c_str());
+        AppendMenuW(appearMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(shapeMenu), L"Shape");
 
-        {
-            // Shows and adjusts whichever profile is active right now.
-            const bool bt = g_defaultOutputIsBluetooth.load(std::memory_order_relaxed);
-            const int effective = bt ? g_lyricsEffectiveOffsetBtMs.load(std::memory_order_relaxed)
-                                     : g_lyricsEffectiveOffsetMs.load(std::memory_order_relaxed);
-            wchar_t header[96] = {};
-            swprintf_s(header, L"%s: %+d ms", bt ? L"Bluetooth" : L"Speakers", effective);
-
-            HMENU lyricsSyncMenu = CreatePopupMenu();
-            AppendMenuW(lyricsSyncMenu, MF_STRING | MF_GRAYED | MF_DISABLED, kLyricsSyncMenuIdBase, header);
-            AppendMenuW(lyricsSyncMenu, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(lyricsSyncMenu, MF_STRING, kLyricsSyncMenuIdBase + 1, L"Earlier +10 ms");
-            AppendMenuW(lyricsSyncMenu, MF_STRING, kLyricsSyncMenuIdBase + 2, L"Earlier +50 ms");
-            AppendMenuW(lyricsSyncMenu, MF_STRING, kLyricsSyncMenuIdBase + 3, L"Earlier +250 ms");
-            AppendMenuW(lyricsSyncMenu, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(lyricsSyncMenu, MF_STRING, kLyricsSyncMenuIdBase + 4, L"Later -10 ms");
-            AppendMenuW(lyricsSyncMenu, MF_STRING, kLyricsSyncMenuIdBase + 5, L"Later -50 ms");
-            AppendMenuW(lyricsSyncMenu, MF_STRING, kLyricsSyncMenuIdBase + 6, L"Later -250 ms");
-            AppendMenuW(lyricsSyncMenu, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(lyricsSyncMenu, MF_STRING, kLyricsSyncMenuIdBase + 7, L"Reset this profile");
-            AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(lyricsSyncMenu), L"Lyrics sync");
+        // Color Palette
+        const int activeTheme = Wh_GetIntValue(kThemeValueName, static_cast<int>(g_settings.themePreset));
+        HMENU themeMenu = CreatePopupMenu();
+        for (int i = 0; i < kCustomThemeIndex; ++i) {
+            AppendMenuW(themeMenu, MF_STRING | (activeTheme == i ? MF_CHECKED : 0),
+                        kThemeMenuIdBase + static_cast<UINT>(i), kThemePalettes[i].label);
         }
-    }
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    const int activeOpacity = g_pillOpacityOverride.load();
-    HMENU opacityMenu = CreatePopupMenu();
-    AppendMenuW(opacityMenu, MF_STRING | (activeOpacity == 100 ? MF_CHECKED : 0), 4, L"100% (Opaque)");
-    AppendMenuW(opacityMenu, MF_STRING | (activeOpacity == 85 ? MF_CHECKED : 0), 5, L"85%");
-    AppendMenuW(opacityMenu, MF_STRING | (activeOpacity == 70 ? MF_CHECKED : 0), 6, L"70%");
-    AppendMenuW(opacityMenu, MF_STRING | (activeOpacity == 55 ? MF_CHECKED : 0), 7, L"55%");
-    AppendMenuW(opacityMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(opacityMenu, MF_STRING | (activeOpacity < 0 ? MF_CHECKED : 0), 8, L"Theme default");
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(opacityMenu), L"Transparency");
-    // Color theme presets. Built from kThemePalettes and nested in a submenu:
-    // nine palettes listed flat would dominate the root menu.
-    const int activeTheme = Wh_GetIntValue(kThemeValueName, static_cast<int>(g_settings.themePreset));
-    HMENU themeMenu = CreatePopupMenu();
-    for (int i = 0; i < kCustomThemeIndex; ++i) {
-        AppendMenuW(themeMenu, MF_STRING | (activeTheme == i ? MF_CHECKED : 0),
-                    kThemeMenuIdBase + static_cast<UINT>(i), kThemePalettes[i].label);
-    }
-    AppendMenuW(themeMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(themeMenu, MF_STRING | (activeTheme >= kCustomThemeIndex ? MF_CHECKED : 0),
-                kThemeMenuIdBase + static_cast<UINT>(kCustomThemeIndex), L"Custom Colors");
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(themeMenu), L"Theme");
+        AppendMenuW(appearMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(themeMenu), L"Color Palette");
 
-    // Notchly v2.2 Apple Hardware Finishes submenu
-    static constexpr UINT kNotchlySkinMenuBase = 700;
-    struct SkinEntry { const wchar_t* id; const wchar_t* label; };
-    static constexpr SkinEntry kNotchlySkins[] = {
-        {L"obsidian",     L"Apple Obsidian"},
-        {L"glass",        L"Liquid Glass (Tahoe)"},
-        {L"intelligence", L"Apple Intelligence Glow"},
-        {L"ambient",      L"Album Ambient Chroma"},
-    };
-    {
+        // Island Finish
+        static constexpr UINT kNotchlySkinMenuBase = 700;
+        struct SkinEntry { const wchar_t* id; const wchar_t* label; };
+        static constexpr SkinEntry kNotchlySkins[] = {
+            {L"obsidian",     L"Apple Obsidian"},
+            {L"glass",        L"Liquid Glass"},
+            {L"intelligence", L"Apple Intelligence Glow"},
+            {L"ambient",      L"Album Ambient Chroma"},
+        };
         std::wstring curSkin = NotchlyStore::GetString(L"Notchly.Skin", L"obsidian");
         HMENU skinMenu = CreatePopupMenu();
         for (size_t i = 0; i < ARRAYSIZE(kNotchlySkins); ++i) {
             AppendMenuW(skinMenu, MF_STRING | (curSkin == kNotchlySkins[i].id ? MF_CHECKED : 0),
                         kNotchlySkinMenuBase + static_cast<UINT>(i), kNotchlySkins[i].label);
         }
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(skinMenu), L"Island Finish");
+        AppendMenuW(appearMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(skinMenu), L"Island Finish");
+
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(appearMenu), L"Appearance");
     }
 
+    std::vector<MediaSourceMenuItem> mediaSourceItems;
+    {
+        HMENU toolsMenu = CreatePopupMenu();
+
+        HMENU timerMenu = CreatePopupMenu();
+        AppendMenuW(timerMenu, MF_STRING, 30, L"Start 25 min Focus");
+        AppendMenuW(timerMenu, MF_STRING, 31, L"Start 50 min Focus");
+        AppendMenuW(timerMenu, MF_STRING, 32, L"Start 5 min Break");
+        if (timerActive) {
+            AppendMenuW(timerMenu, MF_SEPARATOR, 0, nullptr);
+            AppendMenuW(timerMenu, MF_STRING, 33, timerRunning ? L"Pause Timer" : L"Resume Timer");
+            AppendMenuW(timerMenu, MF_STRING, 34, L"Stop Timer");
+        }
+        AppendMenuW(toolsMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(timerMenu), L"Focus Timer");
+
+        AppendMenuW(toolsMenu, MF_STRING, 751, L"Quick Notes...");
+        AppendMenuW(toolsMenu, MF_STRING | (g_settings.songRecognition ? 0 : (MF_GRAYED | MF_DISABLED)),
+                    44, L"Identify Song");
+
+        HMENU sourceMenu = CreatePopupMenu();
+        mediaSourceItems = AppendMediaSourceItems(sourceMenu);
+        AppendMenuW(toolsMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(sourceMenu), Loc(L"Media source"));
+
+        if (g_settings.fileTrayModule) {
+            size_t trayCount = 0;
+            {
+                std::lock_guard lock(g_stateMutex);
+                trayCount = g_state.fileTrayItems.size();
+            }
+            HMENU trayMenu = CreatePopupMenu();
+            AppendMenuW(trayMenu, MF_STRING, 42, L"Paste from Clipboard");
+            const std::wstring clearLabel = trayCount == 0
+                ? std::wstring(L"Clear Tray")
+                : L"Clear Tray (" + std::to_wstring(trayCount) + L")";
+            AppendMenuW(trayMenu, MF_STRING | (trayCount == 0 ? (MF_GRAYED | MF_DISABLED) : 0), 41,
+                        clearLabel.c_str());
+            AppendMenuW(toolsMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(trayMenu), Loc(L"File Tray"));
+        }
+
+        AppendMenuW(toolsMenu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(toolsMenu, MF_STRING | (g_gameOverlayPinned.load() ? MF_CHECKED : 0),
+                    3, L"Game Overlay HUD");
+
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(toolsMenu), L"Tools");
+    }
+
+    // ── Section 4: Updates & Exit ────────────────────────────────────────────
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    const bool peekHideOn = (NotchlyStore::GetString(L"Behavior.AutoHideIdleSeconds", L"0") == L"-1");
-    AppendMenuW(menu, MF_STRING | (peekHideOn ? MF_CHECKED : 0), 749, L"Auto-Hide (Hover Top Edge)");
-    AppendMenuW(menu, MF_STRING, 751, L"Quick Notes...");
-    AppendMenuW(menu, MF_STRING, 9, L"Notchly Settings Studio...");
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, 752, L"Check for Updates");
+    AppendMenuW(menu, MF_STRING, 752, L"Check for Updates...");
     AppendMenuW(menu, MF_STRING, 753, L"Exit Notchly");
+
+    static constexpr UINT kNotchlySkinMenuBase = 700;
+    struct SkinEntry { const wchar_t* id; const wchar_t* label; };
+    static constexpr SkinEntry kNotchlySkins[] = {
+        {L"obsidian",     L"Apple Obsidian"},
+        {L"glass",        L"Liquid Glass"},
+        {L"intelligence", L"Apple Intelligence Glow"},
+        {L"ambient",      L"Album Ambient Chroma"},
+    };
 
     SetForegroundWindow(hwnd);
     DwmBackdrop::EnsureBehind(hwnd);
@@ -12108,7 +12118,14 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     // palette to kThemePalettes needs no change here.
     if (cmd >= kThemeMenuIdBase &&
         cmd <= kThemeMenuIdBase + static_cast<UINT>(kCustomThemeIndex)) {
-        Wh_SetIntValue(kThemeValueName, static_cast<int>(cmd - kThemeMenuIdBase));
+        const int chosen = static_cast<int>(cmd - kThemeMenuIdBase);
+        Wh_SetIntValue(kThemeValueName, chosen);
+        if (chosen >= 0 && chosen < kCustomThemeIndex) {
+            NotchlyStore::SetString(L"Themes.ThemePreset", kThemePalettes[chosen].id);
+        } else {
+            NotchlyStore::SetString(L"Themes.ThemePreset", L"custom");
+        }
+        NotchlyStore::SaveSettings();
         LoadSettings();
         return;
     }
@@ -13855,7 +13872,7 @@ class Renderer {
             FillIslandShape(rect, radius, settings.w11Style, settings.notchStyle, fillBrush);
         }
 
-        if (settings.materialDepth) {
+        if (settings.materialDepth && !g_highSystemLoad.load(std::memory_order_relaxed)) {
             FillSurfaceDepth(rect, radius, kind == IslandKind::Media || kind == IslandKind::Idle);
 
             // Media leans on the album-art accent; other surfaces get a whisper
@@ -15838,21 +15855,44 @@ class Renderer {
             textFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
         }
 
-        if (state.lyrics.fetching) {
+        const bool pendingCurrentTrack =
+            state.media.available && !state.media.title.empty() &&
+            (state.lyrics.matchedTitle != state.media.title || state.lyrics.matchedArtist != state.media.artist);
+
+        if (state.lyrics.fetching || pendingCurrentTrack) {
             const float pulse = 0.55f + 0.25f * std::sin(static_cast<float>(now * 2.0 * 3.14159265 * 0.6));
             mutedBrush_->SetOpacity(pulse);
             const wchar_t* msg = Loc(L"Fetching lyrics...");
+            if (textFormat_) {
+                textFormat_->SetReadingDirection(HasRtlChars(msg) ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                                  : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
             target_->DrawTextW(msg, static_cast<UINT32>(wcslen(msg)), textFormat_.Get(), bodyRect,
                                mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+            if (textFormat_) {
+                textFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            }
             mutedBrush_->SetOpacity(0.75f);
+            g_layoutDirty = true;
             return;
         }
 
         if (!state.lyrics.hasData || state.lyrics.lines.empty()) {
             mutedBrush_->SetOpacity(0.55f);
             const wchar_t* msg = Loc(L"No lyrics found for this track.");
+            if (textFormat_) {
+                textFormat_->SetReadingDirection(HasRtlChars(msg) ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                                  : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
             target_->DrawTextW(msg, static_cast<UINT32>(wcslen(msg)), textFormat_.Get(), bodyRect,
                                mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+            if (textFormat_) {
+                textFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            }
             mutedBrush_->SetOpacity(0.75f);
             return;
         }
@@ -15981,9 +16021,16 @@ class Renderer {
                     bodyRect.left, y - lineHeight * 0.5f,
                     bodyRect.right, y + lineHeight * 0.5f);
 
-                const std::wstring& line = state.lyrics.lines[idx].text;
-                const wchar_t* toDraw = line.empty() ? L"\u266A" : line.c_str();
-                const UINT32 toDrawLen = static_cast<UINT32>(line.empty() ? 1 : line.size());
+                const std::wstring& rawLine = state.lyrics.lines[idx].text;
+                std::wstring mainText, backingText;
+                bool isPureBacking = false;
+                if (!rawLine.empty()) {
+                    SplitBackingVocalLine(rawLine, mainText, backingText, isPureBacking);
+                }
+                const bool lineIsRtl = HasRtlChars(mainText.empty() ? rawLine : mainText);
+                const wchar_t* toDraw = mainText.empty() ? L"\u266A" : mainText.c_str();
+                const UINT32 toDrawLen = static_cast<UINT32>(mainText.empty() ? 1 : mainText.size());
+                const float backingDimFactor = isPureBacking ? 0.72f : 1.0f;
 
                 float activeBlend = 0.0f;
                 float glowPulse = 0.0f;
@@ -16006,7 +16053,7 @@ class Renderer {
                         }
                     }
 
-                    if (settings.karaokeLyrics) {
+                    if (settings.karaokeLyrics && !lineIsRtl && !isPureBacking) {
                         const int64_t lineStartMs = state.lyrics.lines[idx].timeMs;
                         int64_t lineEndMs = lineStartMs + 4000;  // fallback for the last line
                         if (idx + 1 < static_cast<int>(state.lyrics.lines.size())) {
@@ -16064,6 +16111,17 @@ class Renderer {
                         }
                     }
 
+                    if (drawFormat) {
+                        drawFormat->SetReadingDirection(lineIsRtl ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                                  : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                        drawFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    }
+                    if (isPureBacking && smallTextFormat_) {
+                        drawFormat = smallTextFormat_.Get();
+                        drawFormat->SetReadingDirection(lineIsRtl ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                                  : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                        drawFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    }
                     if (karaokeProgress >= 0.0f) {
                         const float renderedTextWidth =
                             (drawFormat == lyricsActiveFitTextFormat_.Get())
@@ -16120,9 +16178,9 @@ class Renderer {
                             }
                         }
                     } else {
-                        // Whole-line highlight (karaoke off, or the line fading out).
-                        const float glowStrength = glowPulse * edgeFade * lyricsFxMix_;
-                        if (glowStrength > 0.02f) {
+                        // Whole-line highlight (Apple Music clean sync — preserves Persian RTL ligatures & natural pacing).
+                        const float glowStrength = glowPulse * edgeFade * lyricsFxMix_ * backingDimFactor;
+                        if (glowStrength > 0.02f && !g_highSystemLoad.load(std::memory_order_relaxed)) {
                             constexpr int kGlowStampCount = 8;
                             constexpr float kGlowRadiusInner = 0.9f;
                             constexpr float kGlowRadiusOuter = 2.0f;
@@ -16154,25 +16212,47 @@ class Renderer {
                             }
                         }
 
-                        textBrush_->SetOpacity(activeBlend * edgeFade);
+                        textBrush_->SetOpacity(activeBlend * edgeFade * backingDimFactor);
                         target_->DrawTextW(toDraw, toDrawLen, drawFormat, activeLineRect,
                                            textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                        // Render trailing (backing vocal) softly below the main vocal line
+                        if (!backingText.empty() && smallTextFormat_) {
+                            const bool bgRtl = HasRtlChars(backingText);
+                            smallTextFormat_->SetReadingDirection(bgRtl ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                                        : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                            mutedBrush_->SetOpacity(activeBlend * edgeFade * 0.65f);
+                            D2D1_RECT_F bgRect = D2D1::RectF(
+                                activeLineRect.left, y + 7.5f * scale,
+                                activeLineRect.right, y + lineHeight * 0.72f);
+                            target_->DrawTextW(backingText.c_str(), static_cast<UINT32>(backingText.size()),
+                                               smallTextFormat_.Get(), bgRect, mutedBrush_.Get(),
+                                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                            smallTextFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                        }
+                    }
+                    if (drawFormat) {
+                        drawFormat->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
                     }
                 }
 
                 // ── Dim / neighbor pass ──────────────────────────────────────
-                const float dimOpacity = kMaxNeighborOpacity * (1.0f - activeBlend) * edgeFade;
-                if (dimOpacity > 0.01f) {
+                const float dimOpacity = kMaxNeighborOpacity * (1.0f - activeBlend) * edgeFade * backingDimFactor;
+                if (dimOpacity > 0.01f && textFormat_) {
+                    textFormat_->SetReadingDirection(lineIsRtl ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                               : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                    textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     mutedBrush_->SetOpacity(dimOpacity);
                     target_->DrawTextW(toDraw, toDrawLen, textFormat_.Get(), lineRect,
                                        mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    textFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
                 }
             }
 
             textBrush_->SetOpacity(0.96f);
             mutedBrush_->SetOpacity(0.75f);
         } else {
-            // Unsynced (plain) lyrics: a simple static list.
+            // Unsynced (plain) lyrics: a simple static list with full Persian RTL support.
             const float lineHeight = 19.0f * scale;
             const size_t maxLines = std::min<size_t>(
                 state.lyrics.lines.size(),
@@ -16184,8 +16264,17 @@ class Renderer {
                     bodyRect.left, bodyRect.top + i * lineHeight,
                     bodyRect.right, bodyRect.top + (i + 1) * lineHeight);
                 const std::wstring& line = state.lyrics.lines[i].text;
+                if (textFormat_) {
+                    textFormat_->SetReadingDirection(HasRtlChars(line) ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                                       : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                    textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                }
                 target_->DrawTextW(line.c_str(), static_cast<UINT32>(line.size()), textFormat_.Get(),
                                    lineRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
+            if (textFormat_) {
+                textFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+                textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
             }
             textBrush_->SetOpacity(0.96f);
         }
@@ -20538,8 +20627,17 @@ class Renderer {
         D2D1_RECT_F textRect = showBar
             ? D2D1::RectF(tx, cy - 2.0f, rect.right - 14.0f, cy + 15.0f)
             : D2D1::RectF(tx, cy - 1.0f, rect.right - 14.0f, cy + 16.0f);
-        DrawMarqueeText(state.clipboard.text.empty() ? std::wstring(Loc(L"Copied")) : state.clipboard.text,
-                        textRect, textFormat_.Get(), textBrush_.Get(), now, 34.0f, marqueeClipboardCache_);
+        const std::wstring displayClip = state.clipboard.text.empty() ? std::wstring(Loc(L"Copied")) : state.clipboard.text;
+        if (HasRtlChars(displayClip) && textFormat_) {
+            textFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
+            textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            textBrush_->SetOpacity(0.95f);
+            target_->DrawTextW(displayClip.c_str(), static_cast<UINT32>(displayClip.size()),
+                               textFormat_.Get(), textRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            textFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+        } else {
+            DrawMarqueeText(displayClip, textRect, textFormat_.Get(), textBrush_.Get(), now, 34.0f, marqueeClipboardCache_);
+        }
 
         DrawCountdownProgress(tx, rect.right - 14.0f, rect.bottom - 6.0f, progress);
         mutedBrush_->SetOpacity(0.58f);
@@ -20548,18 +20646,17 @@ class Renderer {
     void DrawNotification(const SharedState& state, D2D1_RECT_F rect) {
         if (rect.bottom - rect.top < 48.0f || rect.right - rect.left < 120.0f) return;
         const double now = NowSeconds();
-        const float ttl = 4.0f;
+        const float ttl = 4.5f;
         const float remaining = Clamp(static_cast<float>(state.notification.expiresAt - now), 0.0f, ttl);
         const float progress = remaining / ttl;
 
         const float cy = (rect.top + rect.bottom) * 0.5f;
-        // Apple DI: app icon is a large iOS-style rounded square.
-        const float iconSz = (rect.bottom - rect.top) - 16.0f;
-        D2D1_RECT_F badge = D2D1::RectF(rect.left + 14, cy - iconSz * 0.5f,
-                                        rect.left + 14 + iconSz, cy + iconSz * 0.5f);
-        const float br = iconSz * 0.35f;  // Softer iOS superellipse-like squircle.
+        // Apple Dynamic Island: crisp iOS-style squircle app icon
+        const float iconSz = std::min((rect.bottom - rect.top) - 18.0f, 44.0f);
+        D2D1_RECT_F badge = D2D1::RectF(rect.left + 14.0f, cy - iconSz * 0.5f,
+                                        rect.left + 14.0f + iconSz, cy + iconSz * 0.5f);
+        const float br = iconSz * 0.32f;
 
-        // Icon background plate.
         ComPtr<ID2D1SolidColorBrush> plateBrush;
         target_->CreateSolidColorBrush(material_.raisedStrong, &plateBrush);
         target_->FillRoundedRectangle(D2D1::RoundedRect(badge, br, br), plateBrush.Get());
@@ -20567,28 +20664,19 @@ class Renderer {
         if (state.notification.icon) {
             DrawRoundedBitmapPixels(*state.notification.icon, badge, br,
                                     notificationIconBitmap_, notificationIconGeneration_, 1.0f);
-
-            // Draw a red dot (badge) at the top-right of the app icon
             ComPtr<ID2D1SolidColorBrush> badgeColor;
-            target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 0.23f, 0.18f, 1.0f), &badgeColor);
-
-            const float dotR = iconSz * 0.13f;
-            const float dotX = badge.right - dotR * 0.5f;
-            const float dotY = badge.top + dotR * 0.5f;
-
+            target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 0.27f, 0.23f, 1.0f), &badgeColor);
+            const float dotR = iconSz * 0.12f;
+            const float dotX = badge.right - dotR * 0.4f;
+            const float dotY = badge.top + dotR * 0.4f;
             target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(dotX, dotY), dotR, dotR), badgeColor.Get());
-
-            ComPtr<ID2D1SolidColorBrush> badgeBorder;
-            target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.95f), &badgeBorder);
-            target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(dotX, dotY), dotR, dotR), badgeBorder.Get(), 0.9f);
         } else {
             const wchar_t* glyph = usingFluentIcons_ ? L"\uEA8F" : L"\uE7E7";
             textBrush_->SetOpacity(0.95f);
             if (iconFormat_) {
                 iconFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 iconFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                target_->DrawTextW(glyph,
-                                   static_cast<UINT32>(wcslen(glyph)), iconFormat_.Get(), badge,
+                target_->DrawTextW(glyph, static_cast<UINT32>(wcslen(glyph)), iconFormat_.Get(), badge,
                                    textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
                 iconFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                 iconFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
@@ -20596,26 +20684,58 @@ class Renderer {
             textBrush_->SetOpacity(0.90f);
         }
 
-        const float tx = badge.right + 14.0f;
-        const bool showBar = g_settings.statusCountdownProgress;
-        D2D1_RECT_F appRect = showBar
-            ? D2D1::RectF(tx, cy - 18.0f, rect.right - 14.0f, cy - 2.0f)
-            : D2D1::RectF(tx, cy - 16.0f, rect.right - 14.0f, cy - 1.0f);
-        mutedBrush_->SetOpacity(0.75f);
-        target_->DrawTextW(state.notification.app.c_str(),
-                           static_cast<UINT32>(state.notification.app.size()),
-                           smallTextFormat_.Get(), appRect, mutedBrush_.Get(),
-                           D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        const float tx = badge.right + 12.0f;
+        const float rx = rect.right - 16.0f;
+        const bool hasBody = !state.notification.body.empty();
+        const std::wstring& appStr = state.notification.app.empty() ? std::wstring(L"Notification") : state.notification.app;
+        const std::wstring& titleStr = state.notification.title.empty() ? appStr : state.notification.title;
+        const bool titleRtl = HasRtlChars(titleStr);
+        const bool bodyRtl = HasRtlChars(state.notification.body);
 
-        D2D1_RECT_F titleRect = showBar
-            ? D2D1::RectF(tx, cy - 2.0f, rect.right - 14.0f, cy + 15.0f)
-            : D2D1::RectF(tx, cy - 1.0f, rect.right - 14.0f, cy + 16.0f);
-        textBrush_->SetOpacity(0.95f);
-        DrawMarqueeText(state.notification.title.empty() ? L"Notification" : state.notification.title,
-                        titleRect, textFormat_.Get(), textBrush_.Get(), now, 28.0f, marqueeNotificationCache_);
+        // App name (subtle top label)
+        D2D1_RECT_F appRect = hasBody
+            ? D2D1::RectF(tx, rect.top + 8.0f, rx, rect.top + 22.0f)
+            : D2D1::RectF(tx, cy - 17.0f, rx, cy - 2.0f);
+        mutedBrush_->SetOpacity(0.62f);
+        if (smallTextFormat_) {
+            smallTextFormat_->SetReadingDirection(HasRtlChars(appStr) ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                                      : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            target_->DrawTextW(appStr.c_str(), static_cast<UINT32>(appStr.size()),
+                               smallTextFormat_.Get(), appRect, mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            smallTextFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+        }
+
+        // Bold notification title (auto-RTL for Persian/Arabic)
+        D2D1_RECT_F titleRect = hasBody
+            ? D2D1::RectF(tx, rect.top + 22.0f, rx, rect.top + 40.0f)
+            : D2D1::RectF(tx, cy - 1.0f, rx, cy + 17.0f);
+        textBrush_->SetOpacity(0.98f);
+        IDWriteTextFormat* tf = boldTextFormat_ ? boldTextFormat_.Get() : textFormat_.Get();
+        if (tf) {
+            tf->SetReadingDirection(titleRtl ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                             : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+            tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            target_->DrawTextW(titleStr.c_str(), static_cast<UINT32>(titleStr.size()),
+                               tf, titleRect, textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            tf->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+            tf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+
+        // Subtle notification body line (when present)
+        if (hasBody && smallTextFormat_) {
+            D2D1_RECT_F bodyRect = D2D1::RectF(tx, rect.top + 40.0f, rx, rect.bottom - 8.0f);
+            mutedBrush_->SetOpacity(0.82f);
+            smallTextFormat_->SetReadingDirection(bodyRtl ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
+                                                          : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+            smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            target_->DrawTextW(state.notification.body.c_str(), static_cast<UINT32>(state.notification.body.size()),
+                               smallTextFormat_.Get(), bodyRect, mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            smallTextFormat_->SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+        }
+
         textBrush_->SetOpacity(0.90f);
-
-        DrawCountdownProgress(tx, rect.right - 14.0f, rect.bottom - 6.0f, progress);
+        DrawCountdownProgress(tx, rx, rect.bottom - 5.0f, progress);
         mutedBrush_->SetOpacity(0.50f);
     }
 
@@ -22517,58 +22637,40 @@ static bool MouseWakeHookWanted() {
            g_autoHiddenParked.load(std::memory_order_relaxed);
 }
 
+// Deterministic, zero-lag Auto-Hide wake monitor (v3.0):
+// Replaces global WH_MOUSE_LL hook (which caused mouse lag & missed stationary dwell)
+// with a lightweight 40ms GetCursorPos monitor active ONLY while the island is parked.
 DWORD WINAPI MouseThreadProc(void*) {
     while (!g_hwnd && WaitForSingleObject(g_stopEvent, 10) == WAIT_TIMEOUT) {
     }
 
     bool quit = false;
     while (!quit && WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
-        const bool wanted = MouseWakeHookWanted();
-        if (wanted && !g_mouseHook) {
-            g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc, nullptr, 0);
-        } else if (!wanted && g_mouseHook) {
-            UnhookWindowsHookEx(g_mouseHook);
-            g_mouseHook = nullptr;
-        }
-
-        // A low-level hook is delivered through the installing thread's message
-        // queue, so this has to keep pumping while the hook is up.
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) {
                 quit = true;
                 break;
             }
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
         }
-        if (quit) {
-            break;
-        }
+        if (quit) break;
 
-        // Blocks until the stop event fires, a message arrives, or the timeout.
-        // The render thread posts a WM_NULL when it parks or unparks, so the hook
-        // is reconciled immediately rather than up to a tick later; the timeout
-        // is only a backstop in case a transition is ever missed. This is a timed
-        // wait, not a spin, so an idle mouse thread costs nothing.
+        const bool wanted = MouseWakeHookWanted();
         if (wanted) {
             POINT curPt{};
             HWND hwnd = g_hwnd;
             if (hwnd && GetCursorPos(&curPt)) {
                 if (CheckHiddenHoverDwellReady(curPt, static_cast<int64_t>(GetTickCount64()))) {
                     g_autoHiddenParked = false;
+                    g_hotkeyUnhideUntil.store(NowSeconds() + 2.5, std::memory_order_relaxed);
                     PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
                 }
             }
         } else {
             g_hiddenHoverEnterMs.store(0, std::memory_order_relaxed);
         }
-        MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, wanted ? 60 : 1000, QS_ALLINPUT);
-    }
 
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(g_mouseHook);
-        g_mouseHook = nullptr;
+        MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, wanted ? 40 : 250, QS_POSTMESSAGE);
     }
     return 0;
 }
@@ -24331,34 +24433,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
             if (delta == 0) return 0;
 
-            // Notchly v2.0 Per-App Media Volume on scroll (collapsed media pill or Shift+Wheel)
-            if (g_settings.perAppMediaScroll) {
-                bool isMedia = false;
-                {
-                    std::lock_guard lock(g_stateMutex);
-                    isMedia = g_settings.media && g_state.media.available && g_state.media.playing;
-                }
-                const bool shiftHeld = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-                const bool isCollapsed = (!g_clickExpanded.load() && !g_pinnedExpanded.load() &&
-                    (!g_pillClientRect.valid || (g_pillClientRect.bottom - g_pillClientRect.top) < 88.0f));
-                if (isMedia && (isCollapsed || shiftHeld)) {
-                    const float step = (delta > 0 ? 0.05f : -0.05f);
-                    std::wstring appName;
-                    const int newPct = Notchly_AdjustActiveMediaAppVolume(step, &appName);
-                    if (newPct >= 0) {
-                        {
-                            std::lock_guard lock(g_stateMutex);
-                            g_state.volume.active = true;
-                            g_state.volume.percent = newPct;
-                            g_state.volume.muted = (newPct == 0);
-                            g_state.volume.expiresAt = NowSeconds() + 1.8;
-                        }
-                        g_layoutDirty = true;
-                        TriggerNudge();
-                        return 0;
-                    }
-                }
-            }
+            // Note: Scroll-wheel volume control removed in v3.0 so wheel cleanly switches tabs & scrolls lists.
 
             // File Tray: with the cursor over the list, the wheel scrolls it row by row.
             // At the top / bottom edge the list swallows leftover inertia of the same
@@ -24816,8 +24891,16 @@ DWORD WINAPI RenderThreadProc(void*) {
                 snapshot.clipboard.active = false;
             }
             if (g_state.notification.active && now >= g_state.notification.expiresAt) {
-                g_state.notification.active = false;
-                snapshot.notification.active = false;
+                if (!g_notificationQueue.empty()) {
+                    g_state.notification = std::move(g_notificationQueue.front());
+                    g_notificationQueue.pop_front();
+                    g_state.notification.expiresAt = now + 4.5;
+                    snapshot.notification = g_state.notification;
+                    g_layoutDirty = true;
+                } else {
+                    g_state.notification.active = false;
+                    snapshot.notification.active = false;
+                }
             }
             if (g_state.volume.active && now >= g_state.volume.expiresAt) {
                 g_state.volume.active = false;
@@ -25654,17 +25737,44 @@ DWORD WINAPI RenderThreadProc(void*) {
         //
         // continuousAnimation and springsAnimating are exactly the two cases that
         // want precise frame spacing, so they drive it directly.
+        // Adaptive System Load Throttling (v3.0):
+        // Monitor CPU usage & frame delta; when system is under heavy load (gaming, rendering, compiling),
+        // gracefully cap FPS to 30, disable spin-waiting/high-res timers, and skip heavy bloom passes.
+        static double s_highLoadSince = 0.0;
+        static double s_lowLoadSince = 0.0;
+        const bool perfModeOn = g_settings.adaptivePerfMode;
+        const bool rawHighLoad = perfModeOn && (snapshot.system.cpuPercent >= 78 || (dt > 0.032f && continuousAnimation));
+        if (rawHighLoad) {
+            s_lowLoadSince = 0.0;
+            if (s_highLoadSince <= 0.0) s_highLoadSince = now;
+            if (now - s_highLoadSince >= 0.4) {
+                g_highSystemLoad.store(true, std::memory_order_relaxed);
+            }
+        } else {
+            s_highLoadSince = 0.0;
+            if (g_highSystemLoad.load(std::memory_order_relaxed)) {
+                if (s_lowLoadSince <= 0.0) s_lowLoadSince = now;
+                if (!perfModeOn || (snapshot.system.cpuPercent < 65 && now - s_lowLoadSince >= 2.0)) {
+                    g_highSystemLoad.store(false, std::memory_order_relaxed);
+                }
+            }
+        }
+        const bool underHighLoad = g_highSystemLoad.load(std::memory_order_relaxed);
+        if (underHighLoad) {
+            targetFrameMs = std::max(targetFrameMs, 1000.0 / 30.0);
+        }
+
         if (continuousAnimation || springsAnimating) {
             lastAnimatingAt = now;
         }
-        setHighResTimer(lastAnimatingAt >= 0.0 && now - lastAnimatingAt < kHighResTimerHoldSec);
+        setHighResTimer(!underHighLoad && lastAnimatingAt >= 0.0 && now - lastAnimatingAt < kHighResTimerHoldSec);
 
         if (!needsRender) {
-            // Nothing changed on screen, so poll at ~60Hz rather than the target
-            // frame rate. A settled strip only needs to notice the cursor, so ~20Hz.
-            WaitForSingleObject(g_stopEvent, (stripActive && !springsAnimating) ? 50 : 16);
+            // Nothing changed on screen, so poll at ~60Hz (or ~20Hz under heavy load / strip mode).
+            DWORD idleMs = (underHighLoad || (stripActive && !springsAnimating)) ? 48 : 16;
+            WaitForSingleObject(g_stopEvent, idleMs);
             nextFrameTarget = std::chrono::steady_clock::now();
-        } else if (springsAnimating && g_settings.targetFps <= 0 && SUCCEEDED(DwmFlush())) {
+        } else if (!underHighLoad && springsAnimating && g_settings.targetFps <= 0 && SUCCEEDED(DwmFlush())) {
             // Auto FPS while the island is resizing: block until DWM's next
             // composition so every frame lands exactly on a vsync. A timer drifts
             // against the display's refresh and produces judder even at high fps.
@@ -25682,8 +25792,8 @@ DWORD WINAPI RenderThreadProc(void*) {
                     WaitForSingleObject(g_stopEvent, static_cast<DWORD>(remainingMs - 0.5));
                 }
                 // Spinning only pays off for fast spring motion on high refresh rates.
-                // For 60Hz content a frame landing under 1ms late is invisible, so sleep only.
-                if (springsAnimating && targetFrameMs < 10.0) {
+                // Never spin-wait when system is under high load.
+                if (!underHighLoad && springsAnimating && targetFrameMs < 10.0) {
                     while (std::chrono::steady_clock::now() < nextFrameTarget &&
                            WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
                         std::this_thread::yield();

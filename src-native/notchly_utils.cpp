@@ -661,3 +661,154 @@ std::vector<WeatherCityResult> NotchlyWeather_SearchCities(const std::wstring& q
     }
     return out;
 }
+
+// ============================================================================
+// 7. Persistent Clipboard History (last 12 items with Smart Copy metadata)
+// ============================================================================
+namespace {
+std::mutex g_clipHistMutex;
+std::vector<NotchlyClipEntry> g_clipHistory;
+bool g_clipHistoryLoaded = false;
+
+std::wstring ClipHistoryPath() {
+    return NotchlyStore::GetStorageDir() + L"\\clipboard_history.txt";
+}
+
+void ClipHistoryLoadUnlocked() {
+    if (g_clipHistoryLoaded) return;
+    g_clipHistoryLoaded = true;
+    std::ifstream ifs(ClipHistoryPath(), std::ios::binary);
+    if (!ifs.is_open()) return;
+    std::string line;
+    while (std::getline(ifs, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        // Format: time\tapp\tbadge\tsummary\tcopyVal\tisUrl\ttext (escaped newlines)
+        std::vector<std::string> cols;
+        size_t pos = 0;
+        for (int c = 0; c < 6; ++c) {
+            size_t t = line.find('\t', pos);
+            if (t == std::string::npos) break;
+            cols.push_back(line.substr(pos, t - pos));
+            pos = t + 1;
+        }
+        if (cols.size() < 6) continue;
+        cols.push_back(line.substr(pos));
+        auto unesc = [](std::string s) {
+            std::string out;
+            out.reserve(s.size());
+            for (size_t i = 0; i < s.size(); ++i) {
+                if (s[i] == '\\' && i + 1 < s.size()) {
+                    if (s[i + 1] == 'n') { out.push_back('\n'); ++i; continue; }
+                    if (s[i + 1] == 't') { out.push_back('\t'); ++i; continue; }
+                    if (s[i + 1] == '\\') { out.push_back('\\'); ++i; continue; }
+                }
+                out.push_back(s[i]);
+            }
+            return out;
+        };
+        NotchlyClipEntry e;
+        e.timeLabel = NotchlyStore::Utf8ToWide(cols[0]);
+        e.appName = NotchlyStore::Utf8ToWide(cols[1]);
+        e.smartBadge = NotchlyStore::Utf8ToWide(cols[2]);
+        e.smartSummary = NotchlyStore::Utf8ToWide(unesc(cols[3]));
+        e.smartCopyValue = NotchlyStore::Utf8ToWide(unesc(cols[4]));
+        e.isUrl = (cols[5] == "1");
+        e.text = NotchlyStore::Utf8ToWide(unesc(cols[6]));
+        if (!e.text.empty()) g_clipHistory.push_back(std::move(e));
+        if (g_clipHistory.size() >= 12) break;
+    }
+}
+
+void ClipHistorySaveUnlocked() {
+    std::ofstream ofs(ClipHistoryPath(), std::ios::binary | std::ios::trunc);
+    if (!ofs.is_open()) return;
+    auto esc = [](const std::wstring& w) {
+        std::string s = NotchlyStore::WideToUtf8(w);
+        std::string out;
+        out.reserve(s.size());
+        for (char c : s) {
+            if (c == '\r') continue;
+            if (c == '\n') out += "\\n";
+            else if (c == '\t') out += "\\t";
+            else if (c == '\\') out += "\\\\";
+            else out.push_back(c);
+        }
+        return out;
+    };
+    for (const auto& e : g_clipHistory) {
+        ofs << esc(e.timeLabel) << '\t'
+            << esc(e.appName) << '\t'
+            << esc(e.smartBadge) << '\t'
+            << esc(e.smartSummary) << '\t'
+            << esc(e.smartCopyValue) << '\t'
+            << (e.isUrl ? '1' : '0') << '\t'
+            << esc(e.text) << '\n';
+    }
+}
+} // namespace
+
+void NotchlyClip_Push(const std::wstring& rawText, const std::wstring& appName, const SmartCopyResult& sc) {
+    if (rawText.empty()) return;
+    std::wstring trimmed = rawText;
+    if (trimmed.size() > 600) trimmed.resize(600);
+    SYSTEMTIME st{};
+    GetLocalTime(&st);
+    wchar_t tbuf[16];
+    swprintf_s(tbuf, L"%02d:%02d", st.wHour, st.wMinute);
+
+    std::lock_guard<std::mutex> lock(g_clipHistMutex);
+    ClipHistoryLoadUnlocked();
+    // Deduplicate existing entry with identical text
+    g_clipHistory.erase(
+        std::remove_if(g_clipHistory.begin(), g_clipHistory.end(),
+                       [&](const NotchlyClipEntry& e) { return e.text == trimmed; }),
+        g_clipHistory.end());
+    NotchlyClipEntry entry;
+    entry.text = std::move(trimmed);
+    entry.appName = appName.empty() ? L"Windows" : appName;
+    entry.timeLabel = tbuf;
+    if (sc.matched) {
+        entry.smartBadge = sc.badge;
+        entry.smartSummary = sc.summary;
+        entry.smartCopyValue = sc.copyValue;
+        entry.isUrl = sc.isUrl;
+    }
+    g_clipHistory.insert(g_clipHistory.begin(), std::move(entry));
+    if (g_clipHistory.size() > 12) g_clipHistory.resize(12);
+    ClipHistorySaveUnlocked();
+}
+
+std::vector<NotchlyClipEntry> NotchlyClip_GetHistory() {
+    std::lock_guard<std::mutex> lock(g_clipHistMutex);
+    ClipHistoryLoadUnlocked();
+    return g_clipHistory;
+}
+
+bool NotchlyClip_CopyToClipboard(const std::wstring& text) {
+    if (text.empty()) return false;
+    if (!OpenClipboard(nullptr)) return false;
+    EmptyClipboard();
+    size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!hMem) {
+        CloseClipboard();
+        return false;
+    }
+    void* ptr = GlobalLock(hMem);
+    if (ptr) {
+        std::memcpy(ptr, text.c_str(), bytes);
+        GlobalUnlock(hMem);
+        SetClipboardData(CF_UNICODETEXT, hMem);
+    } else {
+        GlobalFree(hMem);
+    }
+    CloseClipboard();
+    return true;
+}
+
+void NotchlyClip_Clear() {
+    std::lock_guard<std::mutex> lock(g_clipHistMutex);
+    ClipHistoryLoadUnlocked();
+    g_clipHistory.clear();
+    ClipHistorySaveUnlocked();
+}

@@ -60,22 +60,21 @@ void ShowTrayMenu(HWND hwnd) {
     if (!menu) return;
 
     AppendMenuW(menu, MF_STRING, 1, L"Notchly Settings Studio...");
+    SetMenuDefaultItem(menu, 1, FALSE);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, 2, L"Show / Hide Island (Ctrl+Alt+D)");
+    AppendMenuW(menu, MF_STRING, 2, L"Show / Hide Island");
     const bool peekOn = (NotchlyStore::GetString(L"Behavior.AutoHideIdleSeconds", L"0") == L"-1");
     AppendMenuW(menu, MF_STRING | (peekOn ? MF_CHECKED : 0), 3, L"Auto-Hide (Hover Top Edge)");
 
-    // Quick Shape submenu
     std::wstring curShape = NotchlyStore::GetString(L"Appearance.ShapeStyle", L"default");
     HMENU shapeMenu = CreatePopupMenu();
     AppendMenuW(shapeMenu, MF_STRING | (curShape == L"default" ? MF_CHECKED : 0), 10, L"iPhone Pill");
     AppendMenuW(shapeMenu, MF_STRING | (curShape == L"notch" ? MF_CHECKED : 0), 11, L"MacBook Notch");
     AppendMenuW(shapeMenu, MF_STRING | (curShape == L"windows11" ? MF_CHECKED : 0), 12, L"Windows 11 Flyout");
-    AppendMenuW(menu, MF_POPUP, (UINT_PTR)shapeMenu, L"Island Shape");
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)shapeMenu, L"Shape");
 
-    AppendMenuW(menu, MF_STRING, 4, L"Quick Notes...");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING | (NotchlyApp_GetLaunchAtStartup() ? MF_CHECKED : 0), 5, L"Launch at Windows Startup");
+    AppendMenuW(menu, MF_STRING | (NotchlyApp_GetLaunchAtStartup() ? MF_CHECKED : 0), 5, L"Launch at Startup");
     AppendMenuW(menu, MF_STRING, 6, L"Check for Updates...");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 9, L"Exit Notchly");
@@ -153,7 +152,7 @@ static bool DownloadFileWinHttp(const std::wstring& url, const std::wstring& des
     uc.lpszUrlPath = path;  uc.dwUrlPathLength = ARRAYSIZE(path);
     if (!WinHttpCrackUrl(url.c_str(), (DWORD)url.size(), 0, &uc)) return false;
 
-    HINTERNET hSess = WinHttpOpen(L"Notchly/2.3.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    HINTERNET hSess = WinHttpOpen(L"Notchly/3.0.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSess) return false;
     WinHttpSetTimeouts(hSess, 8000, 10000, 10000, 30000);
 
@@ -202,7 +201,7 @@ static bool DownloadFileWinHttp(const std::wstring& url, const std::wstring& des
 }
 
 void RunUpdateCheck(bool silent) {
-    HINTERNET hSess = WinHttpOpen(L"Notchly/2.3.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    HINTERNET hSess = WinHttpOpen(L"Notchly/3.0.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSess) { g_updateInFlight = false; return; }
 
     std::string body;
@@ -229,7 +228,7 @@ void RunUpdateCheck(bool silent) {
     WinHttpCloseHandle(hSess);
 
     std::string tag = ExtractJsonField(body, "tag_name");
-    if (!tag.empty() && IsNewerVersion(tag, "2.3.0")) {
+    if (!tag.empty() && IsNewerVersion(tag, "3.0.0")) {
         const bool silentAutoInstall = (NotchlyStore::GetInt(L"Notchly.SilentAutoUpdate", 1) != 0);
         bool proceed = silent && silentAutoInstall;
         if (!proceed) {

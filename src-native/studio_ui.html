@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notchly Settings Studio</title>
+<style>
+  :root {
+    --bg-app: #0f0f14;
+    --bg-sidebar: #16161d;
+    --bg-card: #1b1b24;
+    --bg-card-hover: #22222d;
+    --bg-elevated: #252532;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text-primary: #f5f5f7;
+    --text-secondary: #9898a6;
+    --text-muted: #6c6c7a;
+    --accent: #0a84ff;
+    --accent-soft: rgba(10, 132, 255, 0.16);
+    --green: #30d158;
+    --red: #ff453a;
+    --radius-card: 14px;
+    --radius-sm: 9px;
+    --font-ui: "Segoe UI Variable Text", "Segoe UI", "Tahoma", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg-app); color: var(--text-primary);
+    font-family: var(--font-ui); font-size: 13.5px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  html[dir="rtl"] body {
+    font-family: "Segoe UI", "Tahoma", system-ui, sans-serif;
+  }
+
+  .app {
+    display: flex; width: 100%; height: 100%;
+  }
+
+  /* ── Sidebar ─────────────────────────────────────────── */
+  .sidebar {
+    width: 238px; flex-shrink: 0;
+    background: var(--bg-sidebar);
+    border-inline-end: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 18px 12px 14px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 11px;
+    padding: 4px 8px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .brand-pill {
+    width: 38px; height: 22px; border-radius: 11px;
+    background: #060608;
+    border: 1px solid rgba(255,255,255,0.18);
+    display: flex; align-items: center; justify-content: flex-end;
+    padding: 0 5px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  .brand-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    box-shadow: 0 0 8px #38bdf8;
+  }
+  .brand-meta h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand-meta span { font-size: 11px; color: var(--text-secondary); }
+
+  .nav { display: flex; flex-direction: column; gap: 3px; flex: 1; overflow-y: auto; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 10px;
+    cursor: pointer; border: none; background: transparent;
+    color: var(--text-primary); font: inherit; text-align: start;
+    transition: background 0.14s ease, transform 0.1s ease;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.055); }
+  .nav-item.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .nav-item:active { transform: scale(0.985); }
+
+  .nav-icon {
+    width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff;
+  }
+  .nav-item.active .nav-icon { background: rgba(255,255,255,0.22) !important; }
+  .nav-icon svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .ic-blue   { background: linear-gradient(145deg, #0a84ff, #005ecb); }
+  .ic-purple { background: linear-gradient(145deg, #bf5af2, #8944ab); }
+  .ic-indigo { background: linear-gradient(145deg, #5e5ce6, #3634a3); }
+  .ic-pink   { background: linear-gradient(145deg, #ff375f, #c81d42); }
+  .ic-amber  { background: linear-gradient(145deg, #ff9f0a, #d17400); }
+  .ic-teal   { background: linear-gradient(145deg, #32ade6, #0071a4); }
+  .ic-green  { background: linear-gradient(145deg, #30d158, #1c963b); }
+
+  .sidebar-footer {
+    padding-top: 10px; border-top: 1px solid var(--border);
+    display: flex; gap: 6px;
+  }
+  .lang-chip {
+    flex: 1; padding: 5px 0; border-radius: 7px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03); color: var(--text-secondary);
+    font-size: 11.5px; font-weight: 600; cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .lang-chip:hover { color: var(--text-primary); background: rgba(255,255,255,0.07); }
+  .lang-chip.active { background: var(--accent-soft); border-color: var(--accent); color: #64b5ff; }
+
+  /* ── Content Area ────────────────────────────────────── */
+  .main {
+    flex: 1; overflow-y: auto; padding: 24px 28px 34px;
+    scroll-behavior: smooth;
+  }
+  .main::-webkit-scrollbar { width: 8px; }
+  .main::-webkit-scrollbar-track { background: transparent; }
+  .main::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+  .main::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+
+  .page { display: none; max-width: 660px; margin: 0 auto; animation: fadeIn 0.16s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .page-header { margin-bottom: 18px; }
+  .page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .page-sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
+
+  .section-label {
+    font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--text-muted); margin: 18px 4px 8px;
+  }
+  html[dir="rtl"] .section-label { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 16px; min-height: 52px;
+    border-bottom: 1px solid var(--border);
+  }
+  .row:last-child { border-bottom: none; }
+  .row-text { flex: 1; min-width: 0; }
+  .row-title { font-size: 13.5px; font-weight: 500; color: var(--text-primary); }
+  .row-desc { font-size: 11.8px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* ── iOS Toggle Switch ───────────────────────────────── */
+  .switch {
+    position: relative; width: 42px; height: 24px; flex-shrink: 0;
+    display: inline-block; cursor: pointer;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .track {
+    position: absolute; inset: 0; border-radius: 12px;
+    background: #363645; border: 1px solid rgba(255,255,255,0.08);
+    transition: background 0.18s ease;
+  }
+  .switch .thumb {
+    position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .switch input:checked + .track { background: var(--green); border-color: transparent; }
+  .switch input:checked + .track .thumb { transform: translateX(18px); }
+
+  /* ── Segmented Pills ─────────────────────────────────── */
+  .seg {
+    display: inline-flex; background: #121218; padding: 3px;
+    border-radius: 9px; border: 1px solid var(--border); gap: 2px;
+  }
+  .seg button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 5px 11px; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all 0.14s ease; white-space: nowrap;
+  }
+  .seg button:hover { color: var(--text-primary); }
+  .seg button.active { background: var(--bg-elevated); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+
+  /* ── Buttons ─────────────────────────────────────────── */
+  .btn {
+    padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border-strong);
+    background: var(--bg-elevated); color: var(--text-primary);
+    font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: all 0.14s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: #2f2f40; border-color: rgba(255,255,255,0.22); }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); border-color: transparent; color: #fff; }
+  .btn-primary:hover { background: #2190ff; }
+  .btn-danger { color: #ff6961; border-color: rgba(255,69,58,0.28); background: rgba(255,69,58,0.08); }
+  .btn-danger:hover { background: rgba(255,69,58,0.18); }
+
+  /* ── Live Island Preview Stage ───────────────────────── */
+  .preview-stage {
+    height: 112px; border-radius: var(--radius-card);
+    background: radial-gradient(circle at 25% 20%, #1f2a44 0%, #12131c 60%, #0b0b10 100%);
+    border: 1px solid var(--border);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; overflow: hidden; margin-bottom: 16px;
+  }
+  .preview-pill {
+    min-width: 196px; height: 36px; border-radius: 18px;
+    background: #08080a; border: 1.2px solid #26262e;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; gap: 14px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .preview-pill.shape-notch { border-radius: 0 0 15px 15px; transform: translateY(-28px); }
+  .preview-pill.shape-windows11 { border-radius: 10px; }
+  .preview-pill.finish-glass {
+    background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(140,180,255,0.06)) !important;
+    border-color: rgba(255,255,255,0.34) !important;
+    backdrop-filter: blur(12px);
+  }
+  .preview-pill.finish-intelligence {
+    border: 1.8px solid transparent !important;
+    background-image: linear-gradient(var(--pv-bg, #08080a), var(--pv-bg, #08080a)),
+                      linear-gradient(90deg, #38bdf8, #8b5cf6, #ec4899, #f59e0b);
+    background-origin: border-box; background-clip: padding-box, border-box;
+    box-shadow: 0 0 22px rgba(139, 92, 246, 0.38);
+  }
+  .preview-pill.finish-ambient {
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.32), inset 0 0 14px rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.45) !important;
+  }
+  .preview-time { font-weight: 700; font-size: 13px; letter-spacing: 0.01em; }
+  .preview-div { width: 1px; height: 14px; background: rgba(255,255,255,0.18); }
+  .preview-weather { font-size: 12.5px; opacity: 0.85; }
+  .preview-caption {
+    position: absolute; bottom: 8px; font-size: 11px; color: rgba(255,255,255,0.45);
+  }
+
+  /* ── Choice Cards Grid (Shape / Finish) ──────────────── */
+  .choice-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 14px 16px;
+  }
+  .choice-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .choice-card {
+    background: #14141b; border: 1.5px solid var(--border);
+    border-radius: 11px; padding: 11px 10px; cursor: pointer;
+    text-align: center; transition: all 0.15s ease;
+  }
+  .choice-card:hover { border-color: rgba(255,255,255,0.22); background: #1c1c26; }
+  .choice-card.active { border-color: var(--accent); background: var(--accent-soft); }
+  .choice-card .c-title { font-size: 12.5px; font-weight: 600; color: var(--text-primary); margin-top: 6px; }
+  .choice-card .c-sub { font-size: 10.8px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* ── Color Palette Swatches ──────────────────────────── */
+  .palette-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px 16px;
+  }
+  .swatch {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px; border-radius: 10px;
+    background: #14141b; border: 1.5px solid var(--border);
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .swatch:hover { border-color: rgba(255,255,255,0.25); }
+  .swatch.active { border-color: var(--accent); background: var(--accent-soft); }
+  .swatch-dot {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px solid rgba(255,255,255,0.24);
+  }
+  .swatch-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Sliders ─────────────────────────────────────────── */
+  .slider-wrap { display: flex; align-items: center; gap: 12px; min-width: 190px; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; flex: 1; height: 4px;
+    border-radius: 2px; background: #323242; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 16px; height: 16px;
+    border-radius: 50%; background: #fff; cursor: pointer;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.45);
+  }
+  .slider-val { font-size: 12px; font-weight: 600; color: var(--text-secondary); min-width: 38px; text-align: end; }
+
+  /* ── City Search & Results ───────────────────────────── */
+  .search-bar { display: flex; gap: 8px; padding: 14px 16px; }
+  .search-input {
+    flex: 1; padding: 8px 12px; border-radius: 9px;
+    border: 1px solid var(--border-strong); background: #121218;
+    color: var(--text-primary); font: inherit; outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .city-results { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .city-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; border-radius: 9px; background: #14141b;
+    border: 1px solid var(--border); cursor: pointer; transition: all 0.13s ease;
+  }
+  .city-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .city-coords { font-size: 11px; color: var(--text-muted); }
+
+  /* ── Clipboard History Cards ─────────────────────────── */
+  .clip-list { display: flex; flex-direction: column; gap: 8px; }
+  .clip-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 11px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    transition: border-color 0.14s ease;
+  }
+  .clip-card:hover { border-color: var(--border-strong); }
+  .clip-body { flex: 1; min-width: 0; }
+  .clip-meta { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+  .clip-badge {
+    padding: 1px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600;
+    background: var(--accent-soft); color: #64b5ff;
+  }
+  .clip-text {
+    font-size: 13px; color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    user-select: text; -webkit-user-select: text;
+  }
+  .clip-smart { font-size: 11.8px; color: #30d158; margin-top: 3px; }
+  .clip-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .empty-state {
+    text-align: center; padding: 36px 20px; color: var(--text-secondary);
+    background: var(--bg-card); border: 1px dashed var(--border-strong); border-radius: 14px;
+  }
+
+  /* ── Toast Feedback ──────────────────────────────────── */
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #23232f; border: 1px solid rgba(255,255,255,0.16);
+    color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 12.5px; font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none;
+    transition: all 0.2s ease; z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-pill"><div class="brand-dot"></div></div>
+      <div class="brand-meta">
+        <h1>Notchly Studio</h1>
+        <span id="verLabel">v3.0.0 · Native Engine</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-tab="general">
+        <span class="nav-icon ic-blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+        <span data-i18n="nav_general">General</span>
+      </button>
+      <button class="nav-item" data-tab="appearance">
+        <span class="nav-icon ic-purple"><svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
+        <span data-i18n="nav_appearance">Appearance</span>
+      </button>
+      <button class="nav-item" data-tab="behavior">
+        <span class="nav-icon ic-indigo"><svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></span>
+        <span data-i18n="nav_behavior">Auto-Hide & Behavior</span>
+      </button>
+      <button class="nav-item" data-tab="media">
+        <span class="nav-icon ic-pink"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+        <span data-i18n="nav_media">Media & Lyrics</span>
+      </button>
+      <button class="nav-item" data-tab="weather">
+        <span class="nav-icon ic-amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg></span>
+        <span data-i18n="nav_weather">Weather & Calendar</span>
+      </button>
+      <button class="nav-item" data-tab="clipboard">
+        <span class="nav-icon ic-teal"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>
+        <span data-i18n="nav_clipboard">Clipboard History</span>
+      </button>
+      <button class="nav-item" data-tab="system">
+        <span class="nav-icon ic-green"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+        <span data-i18n="nav_system">Modules & Performance</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="lang-chip" data-lang="en">EN</button>
+      <button class="lang-chip" data-lang="fa">فارسی</button>
+      <button class="lang-chip" data-lang="fingilish">Fingilish</button>
+    </div>
+  </aside>
+
+  <!-- ── Main Content ── -->
+  <main class="main">
+    <!-- 1. GENERAL -->
+    <section class="page active" id="page-general">
+      <div class="page-header">
+        <div class="page-title" data-i18n="nav_general">General</div>
+        <div class="page-sub" data-i18n="sub_general">Position, startup, notifications & updates</div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_placement">Placement</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_position">Island Position</div>
+            <div class="row-desc" data-i18n="desc_position">Anchor edge on your primary monitor</div>
+          </div>
+          <div class="seg" data-seg="Appearance.Position">
+            <button data-val="top-center" data-i18n="pos_tc">Top Center</button>
+            <button data-val="top-left" data-i18n="pos_tl">Top Left</button>
+            <button data-val="top-right" data-i18n="pos_tr">Top Right</button>
+            <button data-val="bottom-center" data-i18n="pos_bc">Bottom</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_startup">Startup & Updates</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_startup">Launch at Windows Startup</div>
+            <div class="row-desc" data-i18n="desc_startup">Start Notchly automatically when you sign in</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.LaunchAtStartup"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_autoupdate">Automatic Silent Updates</div>
+            <div class="row-desc" data-i18n="desc_autoupdate">Download and install new GitHub releases automatically</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.SilentAutoUpdate"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_quickactions">Quick Actions</div>
+            <div class="row-desc" data-i18n="desc_quickactions">Verify notifications or check for a new version</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" id="btnTestNotif" data-i18n="btn_testnotif">Test Notification</button>
+            <button class="btn btn-primary" id="btnCheckUpdate" data-i18n="btn_checkupdate">Check Updates</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. APPEARANCE -->
+    <section class="page" id="page-appearance">
+      <div class="page-header">
+        <div class="page-title" data-i18n="nav_appearance">Appearance</div>
+        <div class="page-sub" data-i18n="sub_appearance">Shape, hardware finish, color palette & sizing</div>
+      </div>
+
+      <div class="preview-stage">
+        <div class="preview-pill" id="previewPill">
+          <span class="preview-time">09:41</span>
+          <span class="preview-div"></span>
+          <span class="preview-weather">☀️ 24°</span>
+        </div>
+        <div class="preview-caption" data-i18n="preview_caption">Live Dynamic Island Preview</div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_shape">Island Shape</div>
+      <div class="card">
+        <div class="choice-grid" data-choice="Appearance.ShapeStyle">
+          <div class="choice-card" data-val="default">
+            <div style="width:52px;height:16px;border-radius:8px;background:#fff;margin:0 auto;opacity:.9;"></div>
+            <div class="c-title" data-i18n="shape_pill">iPhone Pill</div>
+            <div class="c-sub">Floating capsule</div>
+          </div>
+          <div class="choice-card" data-val="notch">
+            <div style="width:52px;height:16px;border-radius:0 0 8px 8px;background:#fff;margin:0 auto;opacity:.9;"></div>
+            <div class="c-title" data-i18n="shape_notch">MacBook Notch</div>
+            <div class="c-sub">Top-edge cutout</div>
+          </div>
+          <div class="choice-card" data-val="windows11">
+            <div style="width:52px;height:16px;border-radius:5px;background:#fff;margin:0 auto;opacity:.9;"></div>
+            <div class="c-title" data-i18n="shape_w11">Win11 Flyout</div>
+            <div class="c-sub">Fluent rounded</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_finish">Hardware Finish</div>
+      <div class="card">
+        <div class="choice-grid cols-4" data-choice="Notchly.Skin">
+          <div class="choice-card" data-val="obsidian">
+            <div class="c-title">Obsidian</div>
+            <div class="c-sub">Pure matte</div>
+          </div>
+          <div class="choice-card" data-val="glass">
+            <div class="c-title">Liquid Glass</div>
+            <div class="c-sub">Frosted bevel</div>
+          </div>
+          <div class="choice-card" data-val="intelligence">
+            <div class="c-title">Intelligence</div>
+            <div class="c-sub">Siri aura rim</div>
+          </div>
+          <div class="choice-card" data-val="ambient">
+            <div class="c-title">Ambient</div>
+            <div class="c-sub">Album chroma</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_palette">Color Palette</div>
+      <div class="card">
+        <div class="palette-grid" id="paletteGrid"></div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_sizing">Size & Transparency</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_scale">Island Scale</div>
+            <div class="row-desc" data-i18n="desc_scale">Adjust overall Dynamic Island size</div>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="rngScale" min="80" max="135" step="5" value="100">
+            <span class="slider-val" id="valScale">100%</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_opacity">Pill Opacity</div>
+            <div class="row-desc" data-i18n="desc_opacity">Background solidity of the island surface</div>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="rngOpacity" min="55" max="100" step="5" value="96">
+            <span class="slider-val" id="valOpacity">96%</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_shadow">Soft Drop Shadow</div>
+            <div class="row-desc" data-i18n="desc_shadow">Subtle ambient elevation beneath the pill</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Themes.DropShadow"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. BEHAVIOR & AUTO-HIDE -->
+    <section class="page" id="page-behavior">
+      <div class="page-header">
+        <div class="page-title" data-i18n="nav_behavior">Auto-Hide & Behavior</div>
+        <div class="page-sub" data-i18n="sub_behavior">Zero-lag hover wake, fullscreen & video auto-hide</div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_autohide">Auto-Hide</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_autohide">Auto-Hide (Hover Top Edge)</div>
+            <div class="row-desc" data-i18n="desc_autohide">Keep the island hidden until you rest your cursor at the top center</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="chkAutoHide"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_dwell">Hover Wake Delay</div>
+            <div class="row-desc" data-i18n="desc_dwell">How long to hold cursor at top center before sliding down</div>
+          </div>
+          <div class="seg" data-seg="Behavior.UnhideHoverDelayMs">
+            <button data-val="250">250 ms</button>
+            <button data-val="500">500 ms</button>
+            <button data-val="750">750 ms</button>
+            <button data-val="1000">1.0 s</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_hidefs">Auto-Hide in Fullscreen</div>
+            <div class="row-desc" data-i18n="desc_hidefs">Hide automatically during fullscreen games and movies</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Behavior.AutoHideFullscreen"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_hidevideo">Auto-Hide on Video & Anime</div>
+            <div class="row-desc" data-i18n="desc_hidevideo">Hide while watching YouTube, VLC, MPV, PotPlayer, or anime</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.AutoHideOnVideo"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_shorts">Suppress YouTube Shorts Popups</div>
+            <div class="row-desc" data-i18n="desc_shorts">Prevent rapid Shorts/Reels scrolling from bouncing the island</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.SuppressYouTubeShorts"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_interaction">Interaction</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_expandhover">Expand on Hover</div>
+            <div class="row-desc" data-i18n="desc_expandhover">Open the dashboard automatically when hovering the pill</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Behavior.ExpandOnHover"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_ontop">Always on Top</div>
+            <div class="row-desc" data-i18n="desc_ontop">Keep the Dynamic Island above normal desktop windows</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Behavior.AlwaysOnTop"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. MEDIA & LYRICS -->
+    <section class="page" id="page-media">
+      <div class="page-header">
+        <div class="page-title" data-i18n="nav_media">Media & Lyrics</div>
+        <div class="page-sub" data-i18n="sub_media">Now Playing controls, Persian RTL lyrics & backing vocals</div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_media">Media Player Module</div>
+            <div class="row-desc" data-i18n="desc_media">Show album art, controls & waveform for Spotify and media apps</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.Media"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_lyrics">Synced Lyrics Tab</div>
+            <div class="row-desc" data-i18n="desc_lyrics">Full RTL Persian support, loading state & backing vocal styling</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.Lyrics"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_karaoke">Linear Karaoke Word Sweep</div>
+            <div class="row-desc" data-i18n="desc_karaoke">Off by default for cleaner Apple Music whole-line sync</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.KaraokeLyrics"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_lyricsviz">Lyrics Header Visualizer</div>
+            <div class="row-desc" data-i18n="desc_lyricsviz">Compact audio spectrum in the Lyrics tab header</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.LyricsVisualizer"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_neighbors">Highlight Neighbor Lines</div>
+            <div class="row-desc" data-i18n="desc_neighbors">Make upcoming and previous lyric lines brighter</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.LyricsNeighborLinesVisible"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_songid">Song Recognition</div>
+            <div class="row-desc" data-i18n="desc_songid">Identify playing music from system audio (Ctrl+Alt+R)</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.SongRecognition"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. WEATHER & CALENDAR -->
+    <section class="page" id="page-weather">
+      <div class="page-header">
+        <div class="page-title" data-i18n="nav_weather">Weather & Calendar</div>
+        <div class="page-sub" data-i18n="sub_weather">Live Open-Meteo worldwide city search & Shamsi/Gregorian calendar</div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_weather">Weather Location</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_weather">Weather Module</div>
+            <div class="row-desc" id="curCityLabel">Auto-detect location</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.Weather"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="search-bar">
+          <input class="search-input" id="citySearchInput" type="text" placeholder="Search any city worldwide (e.g. Tehran, Rasht, Tokyo, London)...">
+          <button class="btn btn-primary" id="btnCitySearch" data-i18n="btn_search">Search</button>
+        </div>
+        <div class="city-results" id="cityResults"></div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_tempunit">Temperature Unit</div>
+            <div class="row-desc" data-i18n="desc_tempunit">Display Celsius or Fahrenheit</div>
+          </div>
+          <div class="seg" id="segTempUnit">
+            <button data-val="0">°C Celsius</button>
+            <button data-val="1">°F Fahrenheit</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_calendar">Calendar & Clock</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_shamsi">Shamsi (Jalali) Calendar</div>
+            <div class="row-desc" data-i18n="desc_shamsi">Tip: Left-click the calendar inside the Island anytime to toggle Shamsi ↔ Gregorian</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.ShamsiCalendar"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_seconds">Show Seconds on Clock</div>
+            <div class="row-desc" data-i18n="desc_seconds">Include seconds in the Dynamic Island clock</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.ShowSeconds"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CLIPBOARD HISTORY -->
+    <section class="page" id="page-clipboard">
+      <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <div class="page-title" data-i18n="nav_clipboard">Clipboard History</div>
+          <div class="page-sub" data-i18n="sub_clipboard">Last 12 copied items with 1-click re-copy & Smart Copy detection</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="btnClipRefresh" data-i18n="btn_refresh">Refresh</button>
+          <button class="btn btn-danger" id="btnClipClear" data-i18n="btn_clear">Clear All</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_clipmod">Clipboard Toast & History</div>
+            <div class="row-desc" data-i18n="desc_clipmod">Capture copied items and show sleek Dynamic Island confirmation</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.Clipboard"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_smartcopy">Smart Copy Detection</div>
+            <div class="row-desc" data-i18n="desc_smartcopy">Auto-detect Shamsi ↔ Gregorian dates, math expressions, HEX colors & URLs</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.SmartCopy"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+      </div>
+
+      <div class="clip-list" id="clipList"></div>
+    </section>
+
+    <!-- 7. MODULES & PERFORMANCE -->
+    <section class="page" id="page-system">
+      <div class="page-header">
+        <div class="page-title" data-i18n="nav_system">Modules & Performance</div>
+        <div class="page-sub" data-i18n="sub_system">Adaptive load protection, frame rate & island modules</div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_perf">Performance</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_adaptive">Adaptive System Load Mode</div>
+            <div class="row-desc" data-i18n="desc_adaptive">Auto-throttle FPS & heavy glow passes when CPU is under high load (games/renders)</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.AdaptivePerfMode"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_fps">Target Frame Rate</div>
+            <div class="row-desc" data-i18n="desc_fps">Auto matches your display refresh rate with DWM VSync</div>
+          </div>
+          <div class="seg" data-seg="Animations.TargetFPS">
+            <button data-val="auto">Auto</button>
+            <button data-val="60">60 FPS</button>
+            <button data-val="120">120 FPS</button>
+            <button data-val="144">144 FPS</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label" data-i18n="sec_modules">Island Modules</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_cc">Desktop Control Center</div>
+            <div class="row-desc" data-i18n="desc_cc">In-place Sound Mute, Mic Mute, Stay Awake, Auto-Hide, Snip & Lock</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Notchly.ControlCenterModule"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_hw">Hardware Monitor</div>
+            <div class="row-desc" data-i18n="desc_hw">Live CPU, GPU, RAM & Disk utilization gauges</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.HardwareMonitorModule"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_filetray">File Tray (Drop Shelf)</div>
+            <div class="row-desc" data-i18n="desc_filetray">Drag & drop files onto the island for quick temporary staging</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.FileTrayModule"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_timer">Focus Timer</div>
+            <div class="row-desc" data-i18n="desc_timer">Built-in Pomodoro countdown right inside the island</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Modules.TimerModule"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title" data-i18n="lbl_privacy">Privacy Indicator Dots</div>
+            <div class="row-desc" data-i18n="desc_privacy">Orange dot for Microphone, Green dot for Camera</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-bool="Indicators.PrivacyDots"><span class="track"><span class="thumb"></span></span></label>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px 16px;">
+        <div style="font-weight:600;margin-bottom:3px;">Notchly v3.0.0 — Pure Native C++ / Direct2D Dynamic Island</div>
+        <div style="font-size:11.8px;color:var(--text-secondary);">
+          MIT License · Built by AmirAbbas · Island Engine inspired by devcode90/Dynamic-Island-for-Windows & raminturne/peeky.<br>
+          Settings Studio runs on-demand and releases 100% of WebView2 memory when closed.
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PALETTES = [
+  { id: 'obsidian',  name: 'Obsidian',  bg: '#08080A', fg: '#FFFFFF', border: '#26262E' },
+  { id: 'graphite',  name: 'Graphite',  bg: '#232328', fg: '#FFFFFF', border: '#3A3A42' },
+  { id: 'slate',     name: 'Slate',     bg: '#101C30', fg: '#EDF3FC', border: '#263854' },
+  { id: 'nord',      name: 'Nord',      bg: '#2B3445', fg: '#ECEFF4', border: '#434E64' },
+  { id: 'evergreen', name: 'Evergreen', bg: '#0D221A', fg: '#E8F6EE', border: '#1E3E31' },
+  { id: 'espresso',  name: 'Espresso',  bg: '#241813', fg: '#F8EFE8', border: '#3F2C24' },
+  { id: 'plum',      name: 'Plum',      bg: '#1F132E', fg: '#F3EBF9', border: '#392452' },
+  { id: 'porcelain', name: 'Porcelain', bg: '#F5F6F8', fg: '#14161A', border: '#D4D8E0' },
+];
+
+const I18N = {
+  en: {
+    nav_general: 'General', nav_appearance: 'Appearance', nav_behavior: 'Auto-Hide & Behavior',
+    nav_media: 'Media & Lyrics', nav_weather: 'Weather & Calendar', nav_clipboard: 'Clipboard History',
+    nav_system: 'Modules & Performance',
+    sub_general: 'Position, startup, notifications & updates',
+    sub_appearance: 'Shape, hardware finish, color palette & sizing',
+    sub_behavior: 'Zero-lag hover wake, fullscreen & video auto-hide',
+    sub_media: 'Now Playing controls, Persian RTL lyrics & backing vocals',
+    sub_weather: 'Live Open-Meteo worldwide city search & Shamsi/Gregorian calendar',
+    sub_clipboard: 'Last 12 copied items with 1-click re-copy & Smart Copy detection',
+    sub_system: 'Adaptive load protection, frame rate & island modules',
+    sec_placement: 'Placement', sec_startup: 'Startup & Updates', sec_shape: 'Island Shape',
+    sec_finish: 'Hardware Finish', sec_palette: 'Color Palette', sec_sizing: 'Size & Transparency',
+    sec_autohide: 'Auto-Hide', sec_interaction: 'Interaction', sec_weather: 'Weather Location',
+    sec_calendar: 'Calendar & Clock', sec_perf: 'Performance', sec_modules: 'Island Modules',
+    preview_caption: 'Live Dynamic Island Preview',
+    lbl_position: 'Island Position', desc_position: 'Anchor edge on your primary monitor',
+    pos_tc: 'Top Center', pos_tl: 'Top Left', pos_tr: 'Top Right', pos_bc: 'Bottom',
+    lbl_startup: 'Launch at Windows Startup', desc_startup: 'Start Notchly automatically when you sign in',
+    lbl_autoupdate: 'Automatic Silent Updates', desc_autoupdate: 'Download and install new GitHub releases automatically',
+    lbl_quickactions: 'Quick Actions', desc_quickactions: 'Verify notifications or check for a new version',
+    btn_testnotif: 'Test Notification', btn_checkupdate: 'Check Updates', btn_search: 'Search',
+    btn_refresh: 'Refresh', btn_clear: 'Clear All',
+    shape_pill: 'iPhone Pill', shape_notch: 'MacBook Notch', shape_w11: 'Win11 Flyout',
+    lbl_scale: 'Island Scale', desc_scale: 'Adjust overall Dynamic Island size',
+    lbl_opacity: 'Pill Opacity', desc_opacity: 'Background solidity of the island surface',
+    lbl_shadow: 'Soft Drop Shadow', desc_shadow: 'Subtle ambient elevation beneath the pill',
+    lbl_autohide: 'Auto-Hide (Hover Top Edge)', desc_autohide: 'Keep the island hidden until you rest your cursor at the top center',
+    lbl_dwell: 'Hover Wake Delay', desc_dwell: 'How long to hold cursor at top center before sliding down',
+    lbl_hidefs: 'Auto-Hide in Fullscreen', desc_hidefs: 'Hide automatically during fullscreen games and movies',
+    lbl_hidevideo: 'Auto-Hide on Video & Anime', desc_hidevideo: 'Hide while watching YouTube, VLC, MPV, PotPlayer, or anime',
+    lbl_shorts: 'Suppress YouTube Shorts Popups', desc_shorts: 'Prevent rapid Shorts/Reels scrolling from bouncing the island',
+    lbl_expandhover: 'Expand on Hover', desc_expandhover: 'Open the dashboard automatically when hovering the pill',
+    lbl_ontop: 'Always on Top', desc_ontop: 'Keep the Dynamic Island above normal desktop windows',
+    lbl_media: 'Media Player Module', desc_media: 'Show album art, controls & waveform for Spotify and media apps',
+    lbl_lyrics: 'Synced Lyrics Tab', desc_lyrics: 'Full RTL Persian support, loading state & backing vocal styling',
+    lbl_karaoke: 'Linear Karaoke Word Sweep', desc_karaoke: 'Off by default for cleaner Apple Music whole-line sync',
+    lbl_lyricsviz: 'Lyrics Header Visualizer', desc_lyricsviz: 'Compact audio spectrum in the Lyrics tab header',
+    lbl_neighbors: 'Highlight Neighbor Lines', desc_neighbors: 'Make upcoming and previous lyric lines brighter',
+    lbl_songid: 'Song Recognition', desc_songid: 'Identify playing music from system audio (Ctrl+Alt+R)',
+    lbl_weather: 'Weather Module', lbl_tempunit: 'Temperature Unit', desc_tempunit: 'Display Celsius or Fahrenheit',
+    lbl_shamsi: 'Shamsi (Jalali) Calendar', desc_shamsi: 'Tip: Left-click the calendar inside the Island anytime to toggle Shamsi ↔ Gregorian',
+    lbl_seconds: 'Show Seconds on Clock', desc_seconds: 'Include seconds in the Dynamic Island clock',
+    lbl_clipmod: 'Clipboard Toast & History', desc_clipmod: 'Capture copied items and show sleek Dynamic Island confirmation',
+    lbl_smartcopy: 'Smart Copy Detection', desc_smartcopy: 'Auto-detect Shamsi ↔ Gregorian dates, math expressions, HEX colors & URLs',
+    lbl_adaptive: 'Adaptive System Load Mode', desc_adaptive: 'Auto-throttle FPS & heavy glow passes when CPU is under high load (games/renders)',
+    lbl_fps: 'Target Frame Rate', desc_fps: 'Auto matches your display refresh rate with DWM VSync',
+    lbl_cc: 'Desktop Control Center', desc_cc: 'In-place Sound Mute, Mic Mute, Stay Awake, Auto-Hide, Snip & Lock',
+    lbl_hw: 'Hardware Monitor', desc_hw: 'Live CPU, GPU, RAM & Disk utilization gauges',
+    lbl_filetray: 'File Tray (Drop Shelf)', desc_filetray: 'Drag & drop files onto the island for quick temporary staging',
+    lbl_timer: 'Focus Timer', desc_timer: 'Built-in Pomodoro countdown right inside the island',
+    lbl_privacy: 'Privacy Indicator Dots', desc_privacy: 'Orange dot for Microphone, Green dot for Camera',
+  },
+  fa: {
+    nav_general: 'عمومی', nav_appearance: 'ظاهر و تم', nav_behavior: 'اتوهاید و رفتار',
+    nav_media: 'موزیک و متن آهنگ', nav_weather: 'آب‌وهوا و تقویم', nav_clipboard: 'تاریخچه کلیپ‌بورد',
+    nav_system: 'ماژول‌ها و عملکرد',
+    sub_general: 'موقعیت نمایش، اجرای خودکار، نوتیفیکیشن و آپدیت',
+    sub_appearance: 'فرم جزیره، جنس بدنه، پالت رنگی و ابعاد',
+    sub_behavior: 'مخفی شدن خودکار بدون لگ، حالت تمام‌صفحه و ویدیو',
+    sub_media: 'پخش‌کننده موزیک، متن آهنگ فارسی راست‌به‌چپ و بک‌وکال',
+    sub_weather: 'جستجوی زنده تمام شهرهای جهان (Open-Meteo) و تقویم شمسی',
+    sub_clipboard: '۱۲ مورد آخر کپی‌شده با کپی مجدد یک‌کلیک و تشخیص هوشمند',
+    sub_system: 'کاهش بار هوشمند زیر فشار سیستم، فریم‌ریت و ماژول‌ها',
+    sec_placement: 'موقعیت روی صفحه', sec_startup: 'شروع و به‌روزرسانی', sec_shape: 'شکل جزیره',
+    sec_finish: 'جنس و افکت بدنه', sec_palette: 'پالت رنگی', sec_sizing: 'اندازه و شفافیت',
+    sec_autohide: 'مخفی شدن خودکار (Auto-Hide)', sec_interaction: 'نحوه تعامل', sec_weather: 'شهر آب‌وهوا',
+    sec_calendar: 'تقویم و ساعت', sec_perf: 'عملکرد و بهینه‌سازی', sec_modules: 'ماژول‌های فعال',
+    preview_caption: 'پیش‌نمایش زنده داینامیک آیلند',
+    lbl_position: 'محل قرارگیری جزیره', desc_position: 'لبه صفحه روی مانیتور اصلی',
+    pos_tc: 'بالا وسط', pos_tl: 'بالا چپ', pos_tr: 'بالا راست', pos_bc: 'پایین وسط',
+    lbl_startup: 'اجرا همراه با ویندوز', desc_startup: 'اجرای خودکار Notchly هنگام روشن شدن سیستم',
+    lbl_autoupdate: 'آپدیت خودکار و بی‌صدا', desc_autoupdate: 'دانلود و نصب خودکار نسخه‌های جدید از گیت‌هاب',
+    lbl_quickactions: 'عملیات سریع', desc_quickactions: 'تست نمایش نوتیفیکیشن یا بررسی نسخه جدید',
+    btn_testnotif: 'تست نوتیفیکیشن', btn_checkupdate: 'بررسی آپدیت', btn_search: 'جستجو',
+    btn_refresh: 'به‌روزرسانی', btn_clear: 'پاک کردن همه',
+    shape_pill: 'قرص آیفون', shape_notch: 'ناچ مک‌بوک', shape_w11: 'پنجره ویندوز ۱۱',
+    lbl_scale: 'مقیاس اندازه', desc_scale: 'تغییر اندازه کلی داینامیک آیلند',
+    lbl_opacity: 'شفافیت پس‌زمینه', desc_opacity: 'میزان مات بودن پس‌زمینه جزیره',
+    lbl_shadow: 'سایه نرم زیر جزیره', desc_shadow: 'ایجاد عمق و سایه لطیف زیر پیل',
+    lbl_autohide: 'اتوهاید (با بردن موس به بالا)', desc_autohide: 'جزیره مخفی می‌ماند تا موس را در لبه وسط بالا نگه دارید',
+    lbl_dwell: 'تاخیر ظاهر شدن موس', desc_dwell: 'مدت مکث موس در لبه بالا قبل از پایین آمدن جزیره',
+    lbl_hidefs: 'مخفی شدن در حالت تمام‌صفحه', desc_hidefs: 'مخفی شدن خودکار هنگام بازی و فیلم تمام‌صفحه',
+    lbl_hidevideo: 'مخفی شدن هنگام ویدیو و انیمه', desc_hidevideo: 'مخفی شدن خودکار در یوتیوب، VLC، MPV و مدیاپلیرها',
+    lbl_shorts: 'جلوگیری از پاپ‌آپ YouTube Shorts', desc_shorts: 'جلوگیری از بالا و پایین پریدن جزیره هنگام دیدن شورتز',
+    lbl_expandhover: 'باز شدن خودکار با هاور موس', desc_expandhover: 'باز شدن داشبورد با قرار گرفتن موس روی جزیره',
+    lbl_ontop: 'همیشه روی پنجره‌ها', desc_ontop: 'نمایش داینامیک آیلند بالاتر از سایر برنامه‌ها',
+    lbl_media: 'ماژول پخش موزیک', desc_media: 'نمایش کاور آلبوم، کنترل‌ها و موج صدا برای اسپاتیفای و مدیاپلیرها',
+    lbl_lyrics: 'تب متن آهنگ همگام (Lyrics)', desc_lyrics: 'پشتیبانی کامل فارسی RTL، وضعیت لودینگ واقعی و استایل بک‌وکال',
+    lbl_karaoke: 'حرکت خطی کلمه‌به‌کلمه (کارائوکه)', desc_karaoke: 'به‌صورت پیش‌فرض خاموش برای نمایش دقیق و تمیز خط‌به‌خط مثل اپل موزیک',
+    lbl_lyricsviz: 'ویژوالایزر هدر متن آهنگ', desc_lyricsviz: 'نمایش موج صوتی کوچک در گوشه تب متن آهنگ',
+    lbl_neighbors: 'روشن‌تر شدن خطوط مجاور', desc_neighbors: 'افزایش خوانایی خط قبلی و بعدی متن آهنگ',
+    lbl_songid: 'تشخیص خودکار آهنگ', desc_songid: 'شناسایی نام آهنگ در حال پخش از صدای سیستم (Ctrl+Alt+R)',
+    lbl_weather: 'ماژول آب‌وهوا', lbl_tempunit: 'واحد دما', desc_tempunit: 'نمایش سانتی‌گراد یا فارنهایت',
+    lbl_shamsi: 'تقویم شمسی (جلالی)', desc_shamsi: 'نکته: هر زمان روی تقویم داخل جزیره کلیک چپ کنید بین شمسی و میلادی سوییچ می‌شود',
+    lbl_seconds: 'نمایش ثانیه در ساعت', desc_seconds: 'نمایش ثانیه‌شمار روی ساعت داینامیک آیلند',
+    lbl_clipmod: 'نوتیف و تاریخچه کلیپ‌بورد', desc_clipmod: 'ذخیره موارد کپی‌شده و نمایش تاییدیه روی جزیره',
+    lbl_smartcopy: 'تشخیص هوشمند کپی (Smart Copy)', desc_smartcopy: 'تشخیص خودکار تاریخ شمسی/میلادی، محاسبات ریاضی، رنگ HEX و لینک',
+    lbl_adaptive: 'حالت بهینه زیر فشار سیستم', desc_adaptive: 'کاهش هوشمند فریم‌ریت و افکت‌های سنگین هنگام لود بالای CPU/GPU',
+    lbl_fps: 'فریم‌ریت هدف', desc_fps: 'حالت Auto دقیقاً با رفرش‌ریت مانیتور همگام می‌شود',
+    lbl_cc: 'کنترل سنتر دسکتاپ', desc_cc: 'قطع صدا، میوت میکروفون، بیدار ماندن صفحه، اسکرین‌شات و قفل سیستم',
+    lbl_hw: 'مانیتور سخت‌افزار', desc_hw: 'نمایش زنده مصرف CPU، GPU، RAM و دیسک',
+    lbl_filetray: 'سینی فایل (File Tray)', desc_filetray: 'کشیدن و رها کردن موقت فایل‌ها روی جزیره',
+    lbl_timer: 'تایمر تمرکز (پومودورو)', desc_timer: 'شمارش معکوس تمرکز داخل داینامیک آیلند',
+    lbl_privacy: 'نقطه حریم خصوصی', desc_privacy: 'نقطه نارنجی برای میکروفون و سبز برای دوربین',
+  },
+  fingilish: {
+    nav_general: 'Omumi', nav_appearance: 'Zaher & Theme', nav_behavior: 'Auto-Hide & Raftar',
+    nav_media: 'Music & Lyrics', nav_weather: 'Ab-o-Hava & Taghvim', nav_clipboard: 'Clipboard History',
+    nav_system: 'Modules & Performance',
+    sub_general: 'Position, startup, notification & update',
+    sub_appearance: 'Shape, finish, color palette & size',
+    sub_behavior: 'Auto-Hide bedune lag, fullscreen & video hide',
+    sub_media: 'Music player, Farsi RTL lyrics & backing vocals',
+    sub_weather: 'Search zende hame shahr-ha (Open-Meteo) & taghvim Shamsi',
+    sub_clipboard: '12 mored akhar copy shode ba 1-click copy & Smart Copy',
+    sub_system: 'Kahesh bar zir feshar system, FPS & module-ha',
+    btn_testnotif: 'Test Notif', btn_checkupdate: 'Check Update', btn_search: 'Search',
+    btn_refresh: 'Refresh', btn_clear: 'Clear All',
+  }
+};
+
+let S = {};
+let activeLang = 'en';
+
+function send(msg) {
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage(JSON.stringify(msg));
+  }
+}
+
+function showToast(text) {
+  const el = document.getElementById('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function applyI18n(lang) {
+  activeLang = lang || 'en';
+  document.documentElement.dir = (activeLang === 'fa') ? 'rtl' : 'ltr';
+  const dict = I18N[activeLang] || I18N.en;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (dict[k]) el.textContent = dict[k];
+    else if (I18N.en[k]) el.textContent = I18N.en[k];
+  });
+  document.querySelectorAll('.lang-chip').forEach(b => {
+    b.classList.toggle('active', b.dataset.lang === activeLang);
+  });
+}
+
+function updatePreview() {
+  const pill = document.getElementById('previewPill');
+  const shape = S['Appearance.ShapeStyle'] || 'default';
+  const finish = S['Notchly.Skin'] || 'obsidian';
+  const palId = S['Themes.ThemePreset'] || 'obsidian';
+  const pal = PALETTES.find(p => p.id === palId) || PALETTES[0];
+
+  pill.className = 'preview-pill';
+  if (shape === 'notch') pill.classList.add('shape-notch');
+  if (shape === 'windows11') pill.classList.add('shape-windows11');
+  if (finish === 'glass') pill.classList.add('finish-glass');
+  if (finish === 'intelligence') pill.classList.add('finish-intelligence');
+  if (finish === 'ambient') pill.classList.add('finish-ambient');
+
+  pill.style.setProperty('--pv-bg', pal.bg);
+  pill.style.backgroundColor = pal.bg;
+  pill.style.color = pal.fg;
+  pill.style.borderColor = pal.border;
+}
+
+function buildPalettes() {
+  const grid = document.getElementById('paletteGrid');
+  grid.innerHTML = '';
+  PALETTES.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'swatch';
+    el.dataset.pal = p.id;
+    el.innerHTML = `<span class="swatch-dot" style="background:${p.bg};border-color:${p.border}"></span><span class="swatch-name">${p.name}</span>`;
+    el.onclick = () => {
+      S['Themes.ThemePreset'] = p.id;
+      send({ cmd: 'setStr', key: 'Themes.ThemePreset', val: p.id });
+      syncUI();
+    };
+    grid.appendChild(el);
+  });
+}
+
+function syncUI() {
+  applyI18n(S['Modules.Language'] || 'en');
+
+  document.querySelectorAll('[data-bool]').forEach(cb => {
+    const k = cb.getAttribute('data-bool');
+    cb.checked = !!Number(S[k] ?? 0);
+  });
+
+  const autoHideOn = String(S['Behavior.AutoHideIdleSeconds'] || '0') === '-1';
+  document.getElementById('chkAutoHide').checked = autoHideOn;
+
+  document.querySelectorAll('[data-seg]').forEach(seg => {
+    const k = seg.getAttribute('data-seg');
+    const cur = String(S[k] ?? '');
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.val === cur));
+  });
+
+  document.querySelectorAll('[data-choice]').forEach(grid => {
+    const k = grid.getAttribute('data-choice');
+    const cur = String(S[k] ?? '');
+    grid.querySelectorAll('.choice-card').forEach(c => c.classList.toggle('active', c.dataset.val === cur));
+  });
+
+  const palId = S['Themes.ThemePreset'] || 'obsidian';
+  document.querySelectorAll('.swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.pal === palId));
+
+  const scalePct = Math.round(parseFloat(S['Appearance.SizeScale'] || '1.0') * 100);
+  document.getElementById('rngScale').value = scalePct;
+  document.getElementById('valScale').textContent = scalePct + '%';
+
+  const opPct = Number(S['Themes.PillOpacity'] ?? 96);
+  document.getElementById('rngOpacity').value = opPct;
+  document.getElementById('valOpacity').textContent = opPct + '%';
+
+  const fah = String(S['Modules.WeatherFahrenheit'] ?? 0);
+  document.querySelectorAll('#segTempUnit button').forEach(b => b.classList.toggle('active', b.dataset.val === fah));
+
+  const city = S['Modules.WeatherCity'] || '';
+  document.getElementById('curCityLabel').textContent = city
+    ? (activeLang === 'fa' ? `شهر فعلی: ${city}` : `Current city: ${city}`)
+    : (activeLang === 'fa' ? 'تشخیص خودکار موقعیت' : 'Auto-detect location');
+
+  updatePreview();
+}
+
+function renderClipHistory(items) {
+  const list = document.getElementById('clipList');
+  list.innerHTML = '';
+  if (!items || !items.length) {
+    list.innerHTML = `<div class="empty-state">${activeLang === 'fa' ? 'هنوز موردی کپی نشده است. هر متنی را کپی کنید تا اینجا ذخیره شود.' : 'No clipboard history yet. Copy any text to see it appear here.'}</div>`;
+    return;
+  }
+  items.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'clip-card';
+    const badgeHtml = item.smartBadge ? `<span class="clip-badge">${esc(item.smartBadge)}</span>` : '';
+    const smartHtml = item.smartSummary ? `<div class="clip-smart">→ ${esc(item.smartSummary)}</div>` : '';
+    card.innerHTML = `
+      <div class="clip-body">
+        <div class="clip-meta"><span>${esc(item.appName)}</span><span>·</span><span>${esc(item.timeLabel)}</span>${badgeHtml}</div>
+        <div class="clip-text">${esc(item.text)}</div>
+        ${smartHtml}
+      </div>
+      <div class="clip-actions">
+        ${item.smartCopyValue ? `<button class="btn btn-primary btn-sm-copy">${activeLang === 'fa' ? 'کپی نتیجه' : 'Copy Result'}</button>` : ''}
+        <button class="btn btn-orig-copy">${activeLang === 'fa' ? 'کپی' : 'Copy'}</button>
+      </div>`;
+    card.querySelector('.btn-orig-copy').onclick = () => {
+      send({ cmd: 'copyClip', text: item.text });
+      showToast(activeLang === 'fa' ? 'کپی شد!' : 'Copied to clipboard!');
+    };
+    const smBtn = card.querySelector('.btn-sm-copy');
+    if (smBtn) {
+      smBtn.onclick = () => {
+        send({ cmd: 'copyClip', text: item.smartCopyValue });
+        showToast(activeLang === 'fa' ? 'نتیجه هوشمند کپی شد!' : 'Smart value copied!');
+      };
+    }
+    list.appendChild(card);
+  });
+}
+
+function renderCityResults(cities) {
+  const box = document.getElementById('cityResults');
+  box.innerHTML = '';
+  if (!cities || !cities.length) {
+    box.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:4px 2px;">${activeLang === 'fa' ? 'شهری پیدا نشد.' : 'No matching cities found.'}</div>`;
+    return;
+  }
+  cities.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'city-item';
+    el.innerHTML = `<div>${esc(c.label)}</div><div class="city-coords">${Number(c.lat).toFixed(2)}, ${Number(c.lon).toFixed(2)}</div>`;
+    el.onclick = () => {
+      S['Modules.WeatherCity'] = c.label;
+      send({ cmd: 'setCity', city: c.label, lat: String(c.lat), lon: String(c.lon) });
+      box.innerHTML = '';
+      syncUI();
+      showToast((activeLang === 'fa' ? 'شهر تنظیم شد: ' : 'Weather city set: ') + c.label);
+    };
+    box.appendChild(el);
+  });
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Event Wiring ──
+buildPalettes();
+
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('page-' + tab).classList.add('active');
+    if (tab === 'clipboard') send({ cmd: 'getClipHistory' });
+  };
+});
+
+document.querySelectorAll('.lang-chip').forEach(btn => {
+  btn.onclick = () => {
+    S['Modules.Language'] = btn.dataset.lang;
+    send({ cmd: 'setStr', key: 'Modules.Language', val: btn.dataset.lang });
+    syncUI();
+  };
+});
+
+document.querySelectorAll('[data-bool]').forEach(cb => {
+  cb.onchange = () => {
+    const k = cb.getAttribute('data-bool');
+    const v = cb.checked ? 1 : 0;
+    S[k] = v;
+    send({ cmd: 'setInt', key: k, val: v });
+  };
+});
+
+document.getElementById('chkAutoHide').onchange = (e) => {
+  const v = e.target.checked ? '-1' : '0';
+  S['Behavior.AutoHideIdleSeconds'] = v;
+  send({ cmd: 'setStr', key: 'Behavior.AutoHideIdleSeconds', val: v });
+};
+
+document.querySelectorAll('[data-seg]').forEach(seg => {
+  const k = seg.getAttribute('data-seg');
+  seg.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      S[k] = b.dataset.val;
+      send({ cmd: 'setStr', key: k, val: b.dataset.val });
+      syncUI();
+    };
+  });
+});
+
+document.querySelectorAll('[data-choice]').forEach(grid => {
+  const k = grid.getAttribute('data-choice');
+  grid.querySelectorAll('.choice-card').forEach(c => {
+    c.onclick = () => {
+      S[k] = c.dataset.val;
+      send({ cmd: 'setStr', key: k, val: c.dataset.val });
+      syncUI();
+    };
+  });
+});
+
+document.getElementById('rngScale').oninput = (e) => {
+  document.getElementById('valScale').textContent = e.target.value + '%';
+};
+document.getElementById('rngScale').onchange = (e) => {
+  const val = (Number(e.target.value) / 100).toFixed(2);
+  S['Appearance.SizeScale'] = val;
+  send({ cmd: 'setStr', key: 'Appearance.SizeScale', val });
+};
+
+document.getElementById('rngOpacity').oninput = (e) => {
+  document.getElementById('valOpacity').textContent = e.target.value + '%';
+};
+document.getElementById('rngOpacity').onchange = (e) => {
+  const val = Number(e.target.value);
+  S['Themes.PillOpacity'] = val;
+  send({ cmd: 'setInt', key: 'Themes.PillOpacity', val });
+};
+
+document.querySelectorAll('#segTempUnit button').forEach(b => {
+  b.onclick = () => {
+    const val = Number(b.dataset.val);
+    S['Modules.WeatherFahrenheit'] = val;
+    send({ cmd: 'setInt', key: 'Modules.WeatherFahrenheit', val });
+    syncUI();
+  };
+});
+
+document.getElementById('btnCitySearch').onclick = () => {
+  const q = document.getElementById('citySearchInput').value.trim();
+  if (!q) return;
+  document.getElementById('cityResults').innerHTML = `<div style="font-size:12px;color:var(--text-secondary);padding:4px 2px;">${activeLang === 'fa' ? 'در حال جستجو...' : 'Searching Open-Meteo...'}</div>`;
+  send({ cmd: 'searchCity', query: q });
+};
+document.getElementById('citySearchInput').onkeydown = (e) => {
+  if (e.key === 'Enter') document.getElementById('btnCitySearch').click();
+};
+
+document.getElementById('btnTestNotif').onclick = () => {
+  send({ cmd: 'testNotif' });
+  showToast(activeLang === 'fa' ? 'نوتیفیکیشن تست ارسال شد!' : 'Test notification sent!');
+};
+document.getElementById('btnCheckUpdate').onclick = () => {
+  send({ cmd: 'checkUpdate' });
+  showToast(activeLang === 'fa' ? 'در حال بررسی نسخه جدید...' : 'Checking GitHub Releases...');
+};
+document.getElementById('btnClipRefresh').onclick = () => send({ cmd: 'getClipHistory' });
+document.getElementById('btnClipClear').onclick = () => {
+  send({ cmd: 'clearClipHistory' });
+  renderClipHistory([]);
+  showToast(activeLang === 'fa' ? 'تاریخچه کلیپ‌بورد پاک شد' : 'Clipboard history cleared');
+};
+
+// Receive messages from C++ native host
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener('message', (ev) => {
+    const msg = (typeof ev.data === 'string') ? JSON.parse(ev.data) : ev.data;
+    if (!msg) return;
+    if (msg.type === 'init') {
+      S = msg.settings || {};
+      syncUI();
+      if (msg.tab && msg.tab > 0) {
+        const btns = document.querySelectorAll('.nav-item');
+        if (btns[msg.tab]) btns[msg.tab].click();
+      }
+    } else if (msg.type === 'cityResults') {
+      renderCityResults(msg.cities || []);
+    } else if (msg.type === 'clipHistory') {
+      renderClipHistory(msg.items || []);
+    }
+  });
+  send({ cmd: 'ready' });
+}
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 // ============================================================================
 // Notchly v2.0 Cross-Module Interface
 // ============================================================================
-constexpr wchar_t kNotchlyVersion[] = L"2.3.0";
+constexpr wchar_t kNotchlyVersion[] = L"3.0.0";
 constexpr wchar_t kNotchlyGithubRepo[] = L"AmirAbbas8585/Notchly";
 
 // Island Engine (notchly_island.cpp)
@@ -97,3 +97,18 @@ struct WeatherCityResult {
     double lon = 0.0;
 };
 std::vector<WeatherCityResult> NotchlyWeather_SearchCities(const std::wstring& query);
+
+// Persistent Clipboard History (last 12 items with Smart Copy metadata)
+struct NotchlyClipEntry {
+    std::wstring text;
+    std::wstring appName;
+    std::wstring timeLabel;
+    std::wstring smartBadge;
+    std::wstring smartSummary;
+    std::wstring smartCopyValue;
+    bool isUrl = false;
+};
+void NotchlyClip_Push(const std::wstring& rawText, const std::wstring& appName, const SmartCopyResult& sc);
+std::vector<NotchlyClipEntry> NotchlyClip_GetHistory();
+bool NotchlyClip_CopyToClipboard(const std::wstring& text);
+void NotchlyClip_Clear();

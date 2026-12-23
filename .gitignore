@@ -1,5 +1,6 @@
 /src-tauri/target
 /src-native/obj
+/src-native/vendor
 /dist/*.exe
 /dist/*.zip
 /dist/*.json

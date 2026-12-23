@@ -15,7 +15,7 @@ echo [1/5] Compiling resources...
 rc.exe /nologo /fo obj\notchly_app.res notchly_app.rc
 if errorlevel 1 exit /b 1
 
-set CXXFLAGS=/nologo /c /std:c++20 /EHsc /utf-8 /O2 /MT /W2 /DUNICODE /D_UNICODE
+set CXXFLAGS=/nologo /c /std:c++20 /EHsc /utf-8 /O2 /MT /W2 /DUNICODE /D_UNICODE /Ivendor
 
 echo [2/5] Compiling notchly_utils.cpp...
 cl.exe %CXXFLAGS% /Foobj\notchly_utils.obj notchly_utils.cpp
@@ -37,8 +37,8 @@ echo [LINK] Linking ..\dist\Notchly.exe...
 link.exe /nologo /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF ^
     /OUT:..\dist\Notchly.exe ^
     obj\notchly_main.obj obj\notchly_island.obj obj\notchly_utils.obj ^
-    obj\notchly_settings.obj obj\notchly_app.res ^
-    ole32.lib oleaut32.lib shcore.lib d2d1.lib dwrite.lib dwmapi.lib ^
+    obj\notchly_settings.obj obj\notchly_app.res vendor\WebView2LoaderStatic.lib ^
+    ole32.lib oleaut32.lib shcore.lib shlwapi.lib version.lib d2d1.lib dwrite.lib dwmapi.lib ^
     gdi32.lib user32.lib shell32.lib runtimeobject.lib windowscodecs.lib ^
     setupapi.lib winhttp.lib pdh.lib winmm.lib psapi.lib advapi32.lib
 if errorlevel 1 exit /b 1
